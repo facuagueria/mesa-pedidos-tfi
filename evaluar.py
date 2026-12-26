@@ -22,7 +22,6 @@ from pathlib import Path
 from langgraph.checkpoint.memory import InMemorySaver
 
 from mesa_pedidos import config
-from mesa_pedidos.grafo import construir_grafo
 
 SALIDA = config.RAIZ / "evaluacion.json"
 
@@ -127,7 +126,7 @@ def main() -> None:
         anteriores = {c["id"]: c for c in previo["casos"] if "error" not in c}
 
     # InMemorySaver alcanza: acá no se retoma nada, solo hace falta para el interrupt
-    grafo = construir_grafo(checkpointer=InMemorySaver())
+    grafo = config.crear_grafo(InMemorySaver())
     casos = []
     for mensaje in leer_bandeja():
         if mensaje["id"] in anteriores:

@@ -13,6 +13,7 @@ from dataclasses import asdict, fields
 from langchain_core.tools import BaseTool
 from langgraph.types import interrupt
 
+from mesa_pedidos.adapters.estado import EstadoPedido
 from mesa_pedidos.application.puertos import ClientesPort, LLMPort, RetrieverPort
 from mesa_pedidos.application.respuestas import responder_pregunta
 from mesa_pedidos.domain.modelos import (
@@ -24,7 +25,6 @@ from mesa_pedidos.domain.modelos import (
     normalizar_cuit,
 )
 from mesa_pedidos.domain.validacion import pesos, validar
-from mesa_pedidos.estado import EstadoPedido
 
 # --- Entrada y clasificación -------------------------------------------------------
 

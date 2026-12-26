@@ -2,11 +2,13 @@
 
 import sqlite3
 
+from armado import armar_grafo
 from falsos import LLMFalso, RetrieverFalso
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.types import Command
 
+from mesa_pedidos.adapters.grafo import dibujar, es_error_transitorio
 from mesa_pedidos.application.modelos import (
     Cita,
     Clasificacion,
@@ -14,7 +16,6 @@ from mesa_pedidos.application.modelos import (
     PedidoSolicitado,
     RespuestaConsulta,
 )
-from mesa_pedidos.grafo import construir_grafo, dibujar, es_error_transitorio
 
 
 def mensaje(cuit, texto="..."):
@@ -43,7 +44,7 @@ def test_una_consulta_se_responde_con_cita():
             contexto_suficiente=True,
         ),
     )
-    grafo = construir_grafo(llm=llm, retriever=RetrieverFalso())
+    grafo = armar_grafo(llm=llm, retriever=RetrieverFalso())
 
     final = grafo.invoke(mensaje("30-69874512-2"))
 
@@ -59,7 +60,7 @@ def test_una_consulta_se_responde_con_cita():
 
 def test_un_reclamo_se_deriva_sin_pasar_por_el_pedido():
     llm = LLMFalso(Clasificacion(intencion="derivar", motivo="reclamo por faltante"))
-    final = construir_grafo(llm=llm, retriever=RetrieverFalso()).invoke(mensaje("30-71455982-2"))
+    final = armar_grafo(llm=llm, retriever=RetrieverFalso()).invoke(mensaje("30-71455982-2"))
 
     assert final["resultado"] == "derivado"
     assert "pedido" not in final
@@ -69,7 +70,7 @@ def test_un_pedido_rutinario_se_confirma_sin_frenar():
     llm = LLMFalso(
         Clasificacion(intencion="pedido", motivo="pide discos"), pedido(("AB-1020", 100))
     )
-    grafo = construir_grafo(llm=llm, retriever=RetrieverFalso(), checkpointer=InMemorySaver())
+    grafo = armar_grafo(llm=llm, retriever=RetrieverFalso(), checkpointer=InMemorySaver())
 
     final = grafo.invoke(mensaje("30-71455982-2"), CONFIG)
 
@@ -85,7 +86,7 @@ def test_un_pedido_sin_credito_frena_y_se_retoma_desde_otro_proceso(tmp_path):
 
     # Primera "terminal": corre hasta el interrupt y se cierra
     with sqlite3.connect(archivo, check_same_thread=False) as conexion:
-        grafo = construir_grafo(llm, RetrieverFalso(), SqliteSaver(conexion))
+        grafo = armar_grafo(llm, RetrieverFalso(), SqliteSaver(conexion))
         grafo.invoke(mensaje("30-70988341-7"), CONFIG)
         payload = grafo.get_state(CONFIG).interrupts[0].value
 
@@ -96,7 +97,7 @@ def test_un_pedido_sin_credito_frena_y_se_retoma_desde_otro_proceso(tmp_path):
 
     # Segunda "terminal": otro grafo, otra conexión, mismo archivo y mismo thread_id
     with sqlite3.connect(archivo, check_same_thread=False) as conexion:
-        grafo = construir_grafo(llm, RetrieverFalso(), SqliteSaver(conexion))
+        grafo = armar_grafo(llm, RetrieverFalso(), SqliteSaver(conexion))
         final = grafo.invoke(Command(resume={"aprobado": False, "comentario": "sin cupo"}), CONFIG)
 
     assert final["resultado"] == "rechazado"
@@ -107,7 +108,7 @@ def test_si_gerencia_aprueba_se_confirma():
     llm = LLMFalso(
         Clasificacion(intencion="pedido", motivo="pide amoladoras"), pedido(("HE-4180", 3))
     )
-    grafo = construir_grafo(llm=llm, retriever=RetrieverFalso(), checkpointer=InMemorySaver())
+    grafo = armar_grafo(llm=llm, retriever=RetrieverFalso(), checkpointer=InMemorySaver())
 
     grafo.invoke(mensaje("30-70988341-7"), CONFIG)
     final = grafo.invoke(Command(resume={"aprobado": True, "comentario": "ok"}), CONFIG)

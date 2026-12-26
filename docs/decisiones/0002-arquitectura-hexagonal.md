@@ -15,10 +15,11 @@ Dividir el paquete en tres capas. Las dependencias apuntan siempre hacia adentro
 |---|---|---|
 | `domain/` | Modelos y reglas del negocio | Python estándar |
 | `application/` | Casos de uso y puertos | Python estándar y `domain/` |
-| `adapters/` | La tecnología: CSV, FAISS, BM25, LangChain y Gemini | Todo |
+| `adapters/` | La tecnología: CSV, FAISS, BM25, LangChain, LangGraph y Gemini | Todo, menos `config.py` |
 
 - **Los puertos son `Protocol`.** Un adaptador cumple un puerto si tiene los mismos métodos, sin heredar de nada. Así los tests usan clases en memoria.
-- **Un test vigila la regla.** `tests/test_arquitectura.py` falla si `domain/` o `application/` importan algo que no les corresponde.
+- **Un test vigila la regla.** `tests/test_arquitectura.py` falla si `domain/` o `application/` importan algo que no les corresponde, o si un adaptador importa `config.py`.
+- **`config.py` es el composition root.** Es el único lugar que lee el `.env`, elige los adaptadores y los conecta. Los adaptadores reciben rutas y modelos como parámetros.
 - **Las validaciones de entrada quedan en el borde.** Pydantic revisa los argumentos en las tools, y el dominio trabaja con datos ya convertidos.
 
 ## Alternativa descartada

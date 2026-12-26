@@ -6,11 +6,12 @@ declarado en el grafo, se puede dibujar y se puede evaluar.
 
 Para ver el dibujo:
 
-    uv run python -m mesa_pedidos.grafo
+    uv run python -m mesa_pedidos.adapters.grafo
 """
 
 import sqlite3
 from functools import partial
+from pathlib import Path
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.sqlite import SqliteSaver
@@ -18,10 +19,8 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import RetryPolicy
 
-from mesa_pedidos import config, nodos
-from mesa_pedidos.adapters.datos_csv import CatalogoCsv, ClientesCsv
-from mesa_pedidos.adapters.llm import crear_llm
-from mesa_pedidos.adapters.retriever import crear_retriever
+from mesa_pedidos.adapters import nodos
+from mesa_pedidos.adapters.estado import EstadoPedido
 from mesa_pedidos.adapters.tools import crear_consultar_producto, crear_verificar_credito
 from mesa_pedidos.application.puertos import (
     CatalogoPort,
@@ -29,7 +28,6 @@ from mesa_pedidos.application.puertos import (
     LLMPort,
     RetrieverPort,
 )
-from mesa_pedidos.estado import EstadoPedido
 
 # Los nodos que llaman al LLM reintentan solo ante errores pasajeros: cuota agotada
 # del free tier (429), servicio no disponible (503) o timeout. Un error de otro tipo
@@ -48,25 +46,20 @@ REINTENTOS_LLM = RetryPolicy(
 )
 
 
-def abrir_checkpointer() -> SqliteSaver:
+def abrir_checkpointer(ruta: Path) -> SqliteSaver:
     """Checkpointer sobre archivo: sobrevive a cerrar la terminal (InMemorySaver no)."""
-    config.DIR_ARTEFACTOS.mkdir(exist_ok=True)
-    conexion = sqlite3.connect(config.CHECKPOINTS_DB, check_same_thread=False)
+    ruta.parent.mkdir(exist_ok=True)
+    conexion = sqlite3.connect(ruta, check_same_thread=False)
     return SqliteSaver(conexion)
 
 
 def construir_grafo(
-    llm: LLMPort | None = None,
-    retriever: RetrieverPort | None = None,
+    llm: LLMPort,
+    retriever: RetrieverPort,
+    catalogo: CatalogoPort,
+    clientes: ClientesPort,
     checkpointer: BaseCheckpointSaver | None = None,
-    catalogo: CatalogoPort | None = None,
-    clientes: ClientesPort | None = None,
 ) -> CompiledStateGraph:
-    llm = llm or crear_llm()
-    retriever = retriever or crear_retriever()
-    catalogo = catalogo or CatalogoCsv(config.CATALOGO_CSV)
-    clientes = clientes or ClientesCsv(config.CLIENTES_CSV)
-
     grafo = StateGraph(EstadoPedido)
 
     grafo.add_node("cargar_cliente", partial(nodos.cargar_cliente, clientes=clientes))
@@ -130,9 +123,9 @@ def construir_grafo(
 
 
 def dibujar() -> str:
-    """El grafo en Mermaid. No ejecuta ningún nodo, así que no necesita LLM ni índice."""
+    """El grafo en Mermaid. No ejecuta ningún nodo, así que no necesita adaptadores."""
     sin_uso = object()
-    return construir_grafo(llm=sin_uso, retriever=sin_uso).get_graph().draw_mermaid()
+    return construir_grafo(sin_uso, sin_uso, sin_uso, sin_uso).get_graph().draw_mermaid()
 
 
 if __name__ == "__main__":

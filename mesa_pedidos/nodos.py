@@ -13,7 +13,7 @@ from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.retrievers import BaseRetriever
 from langgraph.types import interrupt
 
-from mesa_pedidos import reglas
+from mesa_pedidos.domain import reglas
 from mesa_pedidos.estado import Clasificacion, EstadoPedido, PedidoExtraido
 from mesa_pedidos.rag import responder_pregunta
 from mesa_pedidos.tools import (

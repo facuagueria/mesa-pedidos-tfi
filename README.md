@@ -47,13 +47,13 @@ uv run ruff check . && uv run ruff format --check .
 
 ```
 mesa_pedidos/
+├── domain/       el negocio en Python puro, sin librerías externas
 ├── config.py     rutas, modelos y retriever (se leen del .env)
 ├── indexado.py   PDF → páginas → chunks → embeddings → FAISS en disco
 ├── retriever.py  BM25 + denso fusionados con Reciprocal Rank Fusion
 ├── rag.py        pregunta → chunks → LLM → respuesta con citas verificadas
 ├── tools.py      consultar_producto y verificar_credito sobre los CSV
 ├── estado.py     EstadoPedido (TypedDict + reducer) y modelos de Pydantic
-├── reglas.py     números de las Condiciones Comerciales, con su artículo
 ├── nodos.py      los 9 nodos y los 3 routers
 └── grafo.py      el cableado, RetryPolicy y SqliteSaver
 correr.py         procesa un mensaje y maneja la aprobación

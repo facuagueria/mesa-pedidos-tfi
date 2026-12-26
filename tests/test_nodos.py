@@ -1,6 +1,6 @@
 """Los nodos sin LLM, probados con un estado armado a mano (consigna, paso 3)."""
 
-from mesa_pedidos import reglas
+from mesa_pedidos.domain import reglas
 from mesa_pedidos.nodos import (
     cargar_cliente,
     ruta_por_validacion,

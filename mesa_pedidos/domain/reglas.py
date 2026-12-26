@@ -1,9 +1,11 @@
-"""Las reglas comerciales que usa `validar_pedido`, cada una con el artículo de donde sale.
+"""Los números de las Condiciones Comerciales, cada uno con el artículo de donde sale.
 
 Son números y cuentas, así que van en Python y no en el LLM (Clase 6: los LLM no
 son calculadoras confiables). Las respuestas a consultas sí salen del RAG: estas
 constantes son solo las que el sistema necesita para decidir sobre un pedido.
 """
+
+from mesa_pedidos.domain.modelos import Cliente, FormaPago, Producto
 
 # Condiciones Comerciales, art. 3: pedido mínimo facturable, neto sin IVA
 PEDIDO_MINIMO = {"A": 250_000, "B": 250_000, "C": 120_000}
@@ -31,15 +33,15 @@ def descuento_por_volumen(neto_lista: float) -> float:
     return 0.0
 
 
-def tope_descuento(producto: dict) -> float:
+def tope_descuento(producto: Producto) -> float:
     """El descuento total máximo para un producto (art. 5)."""
-    if producto["rubro"] == RUBRO_CON_TOPE and producto["marca"] in MARCAS_CON_TOPE:
+    if producto.rubro == RUBRO_CON_TOPE and producto.marca in MARCAS_CON_TOPE:
         return TOPE_DESCUENTO_MARCAS
     return TOPE_DESCUENTO
 
 
-def forma_pago_efectiva(forma_pago: str, cliente: dict) -> str:
+def forma_pago_efectiva(forma_pago: FormaPago, cliente: Cliente) -> FormaPago:
     """Si el mensaje no dice cómo paga, se asume la condición habitual del cliente (art. 6)."""
     if forma_pago != "no_indica":
         return forma_pago
-    return "cuenta_corriente" if cliente["dias_plazo"] > 0 else "anticipado"
+    return "cuenta_corriente" if cliente.dias_plazo > 0 else "anticipado"

@@ -8,12 +8,15 @@ Los nodos que usan el LLM o el retriever los reciben como argumento, así los te
 pueden pasar unos falsos. `grafo.py` se los inyecta con `functools.partial`.
 """
 
+from dataclasses import asdict, fields
+
 from langchain_core.language_models import BaseChatModel
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.retrievers import BaseRetriever
 from langgraph.types import interrupt
 
-from mesa_pedidos.domain import reglas
+from mesa_pedidos.domain.modelos import Cliente, Linea, Pedido, Producto, SkuDesconocido
+from mesa_pedidos.domain.validacion import pesos, validar
 from mesa_pedidos.estado import Clasificacion, EstadoPedido, PedidoExtraido
 from mesa_pedidos.rag import responder_pregunta
 from mesa_pedidos.tools import (
@@ -121,133 +124,46 @@ def extraer_pedido(estado: EstadoPedido, llm: BaseChatModel) -> dict:
 
 
 def validar_pedido(estado: EstadoPedido) -> dict:
-    """Arma el pedido contra los CSV y decide qué hacer con él. SIN LLM.
+    """Busca los datos con las tools, le pide la decisión al dominio y la guarda. SIN LLM."""
+    validacion = validar(_cliente(estado.get("cliente")), _pedido(estado["pedido"]))
+    decision = validacion.decision
+    alertas = [alerta.texto for alerta in validacion.alertas]
+    datos = {"decision": decision, "alertas": alertas, "renglones": []}
+    if validacion.cotizacion is None:
+        return {"validacion": datos, "log": [f"validar_pedido: {decision} ({alertas[0]})"]}
+    neto = pesos(validacion.cotizacion.neto)
+    return {
+        "validacion": datos | asdict(validacion.cotizacion),
+        "log": [f"validar_pedido: {decision}, neto {neto}, {len(alertas)} alertas"],
+    }
 
-    Las decisiones de plata tienen que ser deterministas y auditables. Cada regla que
-    se dispara deja una alerta y empuja la decisión; gana la más grave:
-    rechazar > derivar > humano > confirmar.
-    """
-    cliente = estado.get("cliente")
-    pedido = estado["pedido"]
+
+def _cliente(cliente: dict | None) -> Cliente | None:
     if cliente is None:
-        return _decidir("derivar", ["El CUIT no corresponde a ningún cliente registrado."])
-    if not pedido["items"]:
-        return _decidir("derivar", ["No se pudo identificar ningún producto en el mensaje."])
+        return None
+    return _a_modelo(Cliente, verificar_credito.invoke({"cuit": cliente["cuit"]}))
 
-    alertas: dict[str, list[str]] = {"rechazar": [], "derivar": [], "humano": []}
 
-    # 1. Cada renglón contra el catálogo
-    productos = []
+def _pedido(pedido: dict) -> Pedido:
+    lineas, desconocidos = [], []
     for item in pedido["items"]:
-        producto = consultar_producto.invoke({"sku": item["sku"]})
-        if not producto["encontrado"]:
-            sugerencias = ", ".join(producto["sugerencias"]) or "ninguna"
-            alertas["derivar"].append(f"{producto['error']} Parecidos: {sugerencias}.")
-            continue
-        if item["cantidad"] > producto["stock"]:
-            # Art. 9: nunca se confirma con stock que no existe; alguien ofrece alternativas
-            alertas["humano"].append(
-                f"Stock insuficiente de {producto['sku']}: pide {item['cantidad']}, "
-                f"hay {producto['stock']}."
-            )
-        productos.append((item["cantidad"], producto))
-    if alertas["derivar"]:
-        return _decidir("derivar", alertas["derivar"])
-
-    # 2. Totales: escala por volumen (art. 4) + descuento habitual, con tope por renglón (art. 5)
-    neto_lista = sum(cantidad * p["precio_lista"] for cantidad, p in productos)
-    descuento_volumen = reglas.descuento_por_volumen(neto_lista)
-    descuento_cliente = cliente["descuento_habitual"] + descuento_volumen
-    renglones = []
-    for cantidad, p in productos:
-        descuento = min(descuento_cliente, reglas.tope_descuento(p))
-        neto_renglon = round(cantidad * p["precio_lista"] * (1 - descuento / 100), 2)
-        renglones.append(
-            {
-                "sku": p["sku"],
-                "nombre": p["nombre"],
-                "cantidad": cantidad,
-                "precio_lista": p["precio_lista"],
-                "descuento": descuento,
-                "neto": neto_renglon,
-                "iva": round(neto_renglon * p["alicuota_iva"] / 100, 2),
-                "deposito": p["deposito"],
-            }
-        )
-    neto = round(sum(r["neto"] for r in renglones), 2)
-    iva = round(sum(r["iva"] for r in renglones), 2)
-
-    # 3. Pedido mínimo (art. 3): no se rechaza, queda en espera
-    minimo = reglas.PEDIDO_MINIMO[cliente["categoria"]]
-    if neto < minimo:
-        alertas["derivar"].append(
-            f"Neto {_pesos(neto)} por debajo del mínimo de {_pesos(minimo)}: queda en espera."
-        )
-
-    # 4. Descuento pedido por el cliente por encima del tope (art. 5)
-    tope = min(reglas.tope_descuento(p) for _, p in productos)
-    solicitado = pedido.get("descuento_solicitado")
-    if solicitado is not None and solicitado > tope:
-        alertas["humano"].append(
-            f"Pide {solicitado:g}% de descuento y el tope es {tope:g}%: lo autoriza Gerencia."
-        )
-
-    # 5. Crédito, mora y forma de pago (arts. 6 y 7)
-    credito = verificar_credito.invoke({"cuit": cliente["cuit"], "monto_neto": neto})
-    forma_pago = reglas.forma_pago_efectiva(pedido["forma_pago"], cliente)
-    mora = cliente["mora_dias"]
-    if forma_pago == "cuenta_corriente":
-        if mora > reglas.MORA_SUSPENDE or cliente["estado"] == "suspendido":
-            alertas["rechazar"].append(
-                f"Cliente {cliente['estado']} con {mora} días de mora: no se le toman pedidos "
-                "en cuenta corriente, solo con pago anticipado."
-            )
-        elif not credito["alcanza_credito"]:
-            alertas["humano"].append(
-                f"El neto {_pesos(neto)} supera el crédito disponible "
-                f"{_pesos(credito['credito_disponible'])}."
-            )
-        if cliente["categoria"] == "C":
-            alertas["humano"].append("Cuenta corriente para categoría C: requiere autorización.")
-        plazo = pedido.get("plazo_dias")
-        if plazo and plazo > cliente["dias_plazo"]:
-            alertas["humano"].append(
-                f"Pide {plazo} días de plazo y su condición es {cliente['dias_plazo']}."
-            )
-    if reglas.MORA_REQUIERE_AUTORIZACION <= mora <= reglas.MORA_SUSPENDE:
-        alertas["humano"].append(f"{mora} días de mora: todo pedido requiere autorización.")
-
-    decision = next((d for d in ("rechazar", "derivar", "humano") if alertas[d]), "confirmar")
-    todas = alertas["rechazar"] + alertas["derivar"] + alertas["humano"]
-    validacion = {
-        "decision": decision,
-        "alertas": todas,
-        "renglones": renglones,
-        "neto_lista": neto_lista,
-        "descuento_volumen": descuento_volumen,
-        "neto": neto,
-        "iva": iva,
-        "total": round(neto + iva, 2),
-        "forma_pago": forma_pago,
-        "credito_disponible": credito["credito_disponible"],
-    }
-    return {
-        "validacion": validacion,
-        "log": [f"validar_pedido: {decision}, neto {_pesos(neto)}, {len(todas)} alertas"],
-    }
+        datos = consultar_producto.invoke({"sku": item["sku"]})
+        if datos["encontrado"]:
+            lineas.append(Linea(_a_modelo(Producto, datos), item["cantidad"]))
+        else:
+            desconocidos.append(SkuDesconocido(datos["sku"], datos["sugerencias"]))
+    return Pedido(
+        lineas=lineas,
+        desconocidos=desconocidos,
+        forma_pago=pedido["forma_pago"],
+        plazo_dias=pedido.get("plazo_dias"),
+        descuento_solicitado=pedido.get("descuento_solicitado"),
+    )
 
 
-def _pesos(monto: float) -> str:
-    """$1.234.567, con punto de miles como se escribe en Argentina."""
-    return f"${monto:,.0f}".replace(",", ".")
-
-
-def _decidir(decision: str, alertas: list[str]) -> dict:
-    """Validación que termina antes de poder calcular totales."""
-    return {
-        "validacion": {"decision": decision, "alertas": alertas, "renglones": []},
-        "log": [f"validar_pedido: {decision} ({alertas[0]})"],
-    }
+def _a_modelo[T](modelo: type[T], datos: dict) -> T:
+    """Arma un modelo del dominio con los campos que le corresponden de `datos`."""
+    return modelo(**{campo.name: datos[campo.name] for campo in fields(modelo)})
 
 
 def ruta_por_validacion(estado: EstadoPedido) -> str:
@@ -300,7 +216,7 @@ def ruta_post_aprobacion(estado: EstadoPedido) -> str:
 
 def confirmar_pedido(estado: EstadoPedido) -> dict:
     total = estado["validacion"]["total"]
-    return {"resultado": "confirmado", "log": [f"confirmar_pedido: total {_pesos(total)}"]}
+    return {"resultado": "confirmado", "log": [f"confirmar_pedido: total {pesos(total)}"]}
 
 
 def rechazar_pedido(estado: EstadoPedido) -> dict:

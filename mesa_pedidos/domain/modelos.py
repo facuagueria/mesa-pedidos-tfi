@@ -1,6 +1,9 @@
 from dataclasses import dataclass
 from typing import Literal
 
+FormaPago = Literal["cuenta_corriente", "anticipado", "no_indica"]
+Decision = Literal["rechazar", "derivar", "humano", "confirmar"]
+
 
 @dataclass(frozen=True)
 class Cliente:
@@ -24,3 +27,82 @@ class Cliente:
 
     def alcanza_credito(self, monto_neto: float) -> bool:
         return monto_neto <= self.credito_disponible
+
+
+@dataclass(frozen=True)
+class Producto:
+    sku: str
+    nombre: str
+    rubro: str
+    marca: str
+    unidad: str
+    precio_lista: float
+    alicuota_iva: float
+    stock: int
+    deposito: str
+
+
+@dataclass(frozen=True)
+class SkuDesconocido:
+    """Un código que no está en el catálogo, con los parecidos para sugerir."""
+
+    sku: str
+    sugerencias: list[str]
+
+
+@dataclass(frozen=True)
+class Linea:
+    producto: Producto
+    cantidad: int
+
+
+@dataclass(frozen=True)
+class Pedido:
+    """Lo que pidió el cliente, ya buscado en el catálogo."""
+
+    lineas: list[Linea]
+    desconocidos: list[SkuDesconocido]
+    forma_pago: FormaPago
+    plazo_dias: int | None = None
+    descuento_solicitado: float | None = None
+
+
+@dataclass(frozen=True)
+class Renglon:
+    sku: str
+    nombre: str
+    cantidad: int
+    precio_lista: float
+    descuento: float
+    neto: float
+    iva: float
+    deposito: str
+
+
+@dataclass(frozen=True)
+class Cotizacion:
+    renglones: list[Renglon]
+    neto_lista: float
+    descuento_volumen: float
+    neto: float
+    iva: float
+    total: float
+    forma_pago: FormaPago
+    credito_disponible: float
+
+
+@dataclass(frozen=True)
+class Alerta:
+    """Una regla que se disparó y la decisión que pide."""
+
+    decision: Decision
+    texto: str
+
+
+@dataclass(frozen=True)
+class Validacion:
+    """La decisión sobre un pedido. Sin cotización si faltan datos para calcularla."""
+
+    decision: Decision
+    alertas: list[Alerta]
+    cotizacion: Cotizacion | None = None

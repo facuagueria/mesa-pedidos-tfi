@@ -97,6 +97,29 @@ class Cotizacion:
 
 
 @dataclass(frozen=True)
+class PedidoConfirmado:
+    """Lo que aprobó una persona. Los totales se calculan, así no contradicen a los renglones."""
+
+    mensaje_id: str
+    cuit: str
+    forma_pago: FormaPago
+    renglones: list[Renglon]
+    comentario: str = ""
+
+    @property
+    def neto(self) -> float:
+        return round(sum(renglon.neto for renglon in self.renglones), 2)
+
+    @property
+    def iva(self) -> float:
+        return round(sum(renglon.iva for renglon in self.renglones), 2)
+
+    @property
+    def total(self) -> float:
+        return round(self.neto + self.iva, 2)
+
+
+@dataclass(frozen=True)
 class Alerta:
     """Una regla que se disparó y la decisión que pide."""
 

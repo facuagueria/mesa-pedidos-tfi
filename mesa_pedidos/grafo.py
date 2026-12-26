@@ -21,6 +21,9 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import RetryPolicy
 
 from mesa_pedidos import config, nodos
+from mesa_pedidos.adapters.datos_csv import CatalogoCsv, ClientesCsv
+from mesa_pedidos.adapters.tools import crear_consultar_producto, crear_verificar_credito
+from mesa_pedidos.application.puertos import CatalogoPort, ClientesPort
 from mesa_pedidos.estado import EstadoPedido
 from mesa_pedidos.rag import crear_llm, crear_retriever
 
@@ -52,13 +55,17 @@ def construir_grafo(
     llm: BaseChatModel | None = None,
     retriever: BaseRetriever | None = None,
     checkpointer: BaseCheckpointSaver | None = None,
+    catalogo: CatalogoPort | None = None,
+    clientes: ClientesPort | None = None,
 ) -> CompiledStateGraph:
     llm = llm or crear_llm()
     retriever = retriever or crear_retriever()
+    catalogo = catalogo or CatalogoCsv(config.CATALOGO_CSV)
+    clientes = clientes or ClientesCsv(config.CLIENTES_CSV)
 
     grafo = StateGraph(EstadoPedido)
 
-    grafo.add_node("cargar_cliente", nodos.cargar_cliente)
+    grafo.add_node("cargar_cliente", partial(nodos.cargar_cliente, clientes=clientes))
     grafo.add_node("clasificar", partial(nodos.clasificar, llm=llm), retry_policy=REINTENTOS_LLM)
     grafo.add_node(
         "responder_consulta",
@@ -68,7 +75,14 @@ def construir_grafo(
     grafo.add_node(
         "extraer_pedido", partial(nodos.extraer_pedido, llm=llm), retry_policy=REINTENTOS_LLM
     )
-    grafo.add_node("validar_pedido", nodos.validar_pedido)
+    grafo.add_node(
+        "validar_pedido",
+        partial(
+            nodos.validar_pedido,
+            consultar_producto=crear_consultar_producto(catalogo),
+            verificar_credito=crear_verificar_credito(clientes),
+        ),
+    )
     grafo.add_node("aprobacion_humana", nodos.aprobacion_humana)
     grafo.add_node("confirmar_pedido", nodos.confirmar_pedido)
     grafo.add_node("rechazar_pedido", nodos.rechazar_pedido)

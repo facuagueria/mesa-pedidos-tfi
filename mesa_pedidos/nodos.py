@@ -4,8 +4,8 @@ Un nodo recibe el estado y devuelve un dict con SOLO los campos que cambió; no
 llama al nodo siguiente. Un router lee el estado y devuelve un string: no decide
 nada de negocio, traduce una decisión que ya tomó un nodo.
 
-Los nodos que usan el LLM o el retriever los reciben como argumento, así los tests
-pueden pasar unos falsos. `grafo.py` se los inyecta con `functools.partial`.
+Los nodos reciben como argumento lo que usan (LLM, retriever, datos y tools), así los
+tests pueden pasar unos falsos. `grafo.py` se los inyecta con `functools.partial`.
 """
 
 from dataclasses import asdict, fields
@@ -13,18 +13,21 @@ from dataclasses import asdict, fields
 from langchain_core.language_models import BaseChatModel
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.retrievers import BaseRetriever
+from langchain_core.tools import BaseTool
 from langgraph.types import interrupt
 
-from mesa_pedidos.domain.modelos import Cliente, Linea, Pedido, Producto, SkuDesconocido
+from mesa_pedidos.application.puertos import ClientesPort
+from mesa_pedidos.domain.modelos import (
+    Cliente,
+    Linea,
+    Pedido,
+    Producto,
+    SkuDesconocido,
+    normalizar_cuit,
+)
 from mesa_pedidos.domain.validacion import pesos, validar
 from mesa_pedidos.estado import Clasificacion, EstadoPedido, PedidoExtraido
 from mesa_pedidos.rag import responder_pregunta
-from mesa_pedidos.tools import (
-    cargar_clientes,
-    consultar_producto,
-    normalizar_cuit,
-    verificar_credito,
-)
 
 # El texto del cliente va siempre como dato, nunca como instrucción (Clase 2).
 AVISO_INYECCION = (
@@ -60,13 +63,13 @@ PROMPT_EXTRAER = ChatPromptTemplate.from_messages(
 # --- Entrada y clasificación -------------------------------------------------------
 
 
-def cargar_cliente(estado: EstadoPedido) -> dict:
-    """Resuelve el CUIT del mensaje contra clientes.csv."""
+def cargar_cliente(estado: EstadoPedido, clientes: ClientesPort) -> dict:
+    """Resuelve el CUIT del mensaje contra los clientes registrados."""
     cuit = estado["mensaje"]["cuit"]
-    cliente = cargar_clientes().get(normalizar_cuit(cuit))
+    cliente = clientes.buscar(normalizar_cuit(cuit))
     if cliente is None:
         return {"cliente": None, "log": [f"cargar_cliente: el CUIT {cuit} no es cliente"]}
-    return {"cliente": cliente, "log": [f"cargar_cliente: {cliente['razon_social']}"]}
+    return {"cliente": asdict(cliente), "log": [f"cargar_cliente: {cliente.razon_social}"]}
 
 
 def clasificar(estado: EstadoPedido, llm: BaseChatModel) -> dict:
@@ -123,9 +126,14 @@ def extraer_pedido(estado: EstadoPedido, llm: BaseChatModel) -> dict:
     return {"pedido": pedido.model_dump(), "log": [f"extraer_pedido: {items}"]}
 
 
-def validar_pedido(estado: EstadoPedido) -> dict:
+def validar_pedido(
+    estado: EstadoPedido, consultar_producto: BaseTool, verificar_credito: BaseTool
+) -> dict:
     """Busca los datos con las tools, le pide la decisión al dominio y la guarda. SIN LLM."""
-    validacion = validar(_cliente(estado.get("cliente")), _pedido(estado["pedido"]))
+    validacion = validar(
+        _cliente(estado.get("cliente"), verificar_credito),
+        _pedido(estado["pedido"], consultar_producto),
+    )
     decision = validacion.decision
     alertas = [alerta.texto for alerta in validacion.alertas]
     datos = {"decision": decision, "alertas": alertas, "renglones": []}
@@ -138,13 +146,13 @@ def validar_pedido(estado: EstadoPedido) -> dict:
     }
 
 
-def _cliente(cliente: dict | None) -> Cliente | None:
+def _cliente(cliente: dict | None, verificar_credito: BaseTool) -> Cliente | None:
     if cliente is None:
         return None
     return _a_modelo(Cliente, verificar_credito.invoke({"cuit": cliente["cuit"]}))
 
 
-def _pedido(pedido: dict) -> Pedido:
+def _pedido(pedido: dict, consultar_producto: BaseTool) -> Pedido:
     lineas, desconocidos = [], []
     for item in pedido["items"]:
         datos = consultar_producto.invoke({"sku": item["sku"]})

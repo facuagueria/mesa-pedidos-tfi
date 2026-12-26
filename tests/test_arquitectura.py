@@ -2,9 +2,11 @@ import ast
 import sys
 from pathlib import Path
 
+import pytest
+
 import mesa_pedidos
 
-DOMINIO = Path(mesa_pedidos.__file__).parent / "domain"
+PAQUETE = Path(mesa_pedidos.__file__).parent
 
 
 def modulos_importados(archivo: Path) -> set[str]:
@@ -17,21 +19,26 @@ def modulos_importados(archivo: Path) -> set[str]:
     return modulos
 
 
-def permitido(modulo: str) -> bool:
-    return (
-        modulo.split(".")[0] in sys.stdlib_module_names
-        or modulo == "mesa_pedidos.domain"
-        or modulo.startswith("mesa_pedidos.domain.")
+def permitido(modulo: str, capas: set[str]) -> bool:
+    if modulo.split(".")[0] in sys.stdlib_module_names:
+        return True
+    return any(
+        modulo == f"mesa_pedidos.{capa}" or modulo.startswith(f"mesa_pedidos.{capa}.")
+        for capa in capas
     )
 
 
-def test_el_dominio_solo_importa_python_y_dominio():
-    archivos = list(DOMINIO.rglob("*.py"))
-    assert archivos, "No existe mesa_pedidos/domain/"
+@pytest.mark.parametrize(
+    ("capa", "puede_importar"),
+    [("domain", {"domain"}), ("application", {"domain", "application"})],
+)
+def test_las_dependencias_apuntan_hacia_adentro(capa, puede_importar):
+    archivos = list((PAQUETE / capa).rglob("*.py"))
+    assert archivos, f"No existe mesa_pedidos/{capa}/"
     prohibidos = {
         f"{archivo.name}: {modulo}"
         for archivo in archivos
         for modulo in modulos_importados(archivo)
-        if not permitido(modulo)
+        if not permitido(modulo, puede_importar)
     }
     assert prohibidos == set()

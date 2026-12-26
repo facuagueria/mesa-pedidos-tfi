@@ -5,6 +5,11 @@ FormaPago = Literal["cuenta_corriente", "anticipado", "no_indica"]
 Decision = Literal["rechazar", "derivar", "humano", "confirmar"]
 
 
+def normalizar_cuit(cuit: str) -> str:
+    """'30-71455982-2' y '30714559822' son el mismo CUIT: nos quedamos con los dígitos."""
+    return "".join(c for c in cuit if c.isdigit())
+
+
 @dataclass(frozen=True)
 class Cliente:
     cuit: str

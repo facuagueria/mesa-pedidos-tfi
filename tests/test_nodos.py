@@ -1,10 +1,19 @@
 """Los nodos sin LLM, probados con un estado armado a mano (consigna, paso 3)."""
 
-from mesa_pedidos.nodos import (
-    cargar_cliente,
-    ruta_por_validacion,
-    ruta_post_aprobacion,
-    validar_pedido,
+from functools import partial
+
+from mesa_pedidos import config, nodos
+from mesa_pedidos.adapters.datos_csv import CatalogoCsv, ClientesCsv
+from mesa_pedidos.adapters.tools import crear_consultar_producto, crear_verificar_credito
+from mesa_pedidos.nodos import ruta_por_validacion, ruta_post_aprobacion
+
+CLIENTES = ClientesCsv(config.CLIENTES_CSV)
+
+cargar_cliente = partial(nodos.cargar_cliente, clientes=CLIENTES)
+validar_pedido = partial(
+    nodos.validar_pedido,
+    consultar_producto=crear_consultar_producto(CatalogoCsv(config.CATALOGO_CSV)),
+    verificar_credito=crear_verificar_credito(CLIENTES),
 )
 
 

@@ -2,7 +2,7 @@
 
 Desafío 1 de la Diplomatura en IA Engineering (ICARO · UNC · FCEFyN).
 
-Un grafo de LangGraph que procesa la bandeja de entrada de una distribuidora mayorista: clasifica cada mensaje, responde consultas citando las políticas de la empresa, arma pedidos contra el catálogo y el crédito reales, y frena a pedir aprobación humana cuando la decisión no le corresponde.
+Un grafo de LangGraph que procesa la bandeja de entrada de una distribuidora mayorista: clasifica cada mensaje, responde consultas citando las políticas de la empresa, arma pedidos contra el catálogo y el crédito reales, y no guarda ningún pedido hasta que una persona lo aprueba.
 
 El informe de dos carillas está en [INFORME.md](INFORME.md) y los resultados de la medición en [evaluacion.json](evaluacion.json) (híbrida) y [evaluacion_densa.json](evaluacion_densa.json).
 
@@ -19,13 +19,15 @@ uv run python indexar.py   # indexa los PDF una sola vez
 Procesar un mensaje de `datos/bandeja.jsonl`:
 
 ```bash
-uv run python correr.py MSG-009                         # pedido rutinario: se confirma
 uv run python correr.py MSG-002                         # consulta: responde citando documento y página
-uv run python correr.py MSG-013                         # sin crédito: se frena y muestra el payload
-uv run python correr.py MSG-013 --aprobar "comentario"  # retoma (aunque se haya cerrado la terminal)
-uv run python correr.py MSG-014 --rechazar "comentario"
+uv run python correr.py MSG-009                         # pedido rutinario: espera aprobación, sin alertas
+uv run python correr.py MSG-009 --aprobar "comentario"  # lo guarda (aunque se haya cerrado la terminal)
+uv run python correr.py MSG-013                         # sin crédito: espera aprobación y muestra la alerta
+uv run python correr.py MSG-013 --rechazar "comentario" # no guarda nada
 uv run python correr.py MSG-009 --de-nuevo              # borra el checkpoint y reprocesa
 ```
+
+Los pedidos aprobados quedan en `artefactos/pedidos.sqlite`. Hay uno solo por mensaje: `--de-nuevo` no borra el que ya se guardó ni crea otro.
 
 Medir contra el golden set:
 
@@ -33,6 +35,8 @@ Medir contra el golden set:
 uv run python evaluar.py              # corre lo que falte y escribe evaluacion.json
 uv run python evaluar.py --de-nuevo   # vuelve a correr los 20 casos
 ```
+
+En los pedidos se miden por separado la rama que eligieron las reglas y si el sistema frenó a esperar a una persona. Los resultados guardados son anteriores a la segunda medición, así que todavía no la incluyen.
 
 Para comparar con la búsqueda solo densa, poné `RETRIEVER=denso` en el `.env` y corré `uv run python evaluar.py --de-nuevo --salida evaluacion_densa.json`.
 
@@ -51,10 +55,11 @@ mesa_pedidos/
 ├── application/  casos de uso y puertos: qué necesita la aplicación del exterior
 ├── adapters/     la tecnología que cumple los puertos
 │   ├── datos_csv.py   catálogo y clientes
+│   ├── pedidos_sqlite.py  los pedidos aprobados, uno por mensaje
 │   ├── indexado.py    PDF → páginas → chunks → embeddings → FAISS en disco
 │   ├── retriever.py   BM25 + denso fusionados con Reciprocal Rank Fusion
 │   ├── llm.py         prompts, esquemas de salida y Gemini
-│   ├── tools.py       consultar_producto y verificar_credito para LangChain
+│   ├── tools.py       las tres herramientas, con la entrada validada
 │   ├── estado.py      EstadoPedido (TypedDict + reducer)
 │   ├── nodos.py       los 9 nodos y los 3 routers
 │   └── grafo.py       el cableado del grafo, RetryPolicy y SqliteSaver
@@ -64,8 +69,18 @@ correr.py         procesa un mensaje y maneja la aprobación
 preguntar.py      responde una pregunta suelta con el RAG, sin pasar por el grafo
 evaluar.py        corre los 20 casos contra el golden set
 datos/            PDFs, CSVs, bandeja y golden set de la cátedra
-artefactos/       índice FAISS y checkpoints (no se versionan)
+artefactos/       índice FAISS, checkpoints y pedidos (no se versionan)
 ```
+
+## Herramientas
+
+| Herramienta | Qué hace | Entrada | Salida | Errores |
+|---|---|---|---|---|
+| `consultar_producto` | Busca un producto del catálogo | `sku` | Precio, IVA, stock y depósito | Si el SKU no existe, `encontrado: false` y los SKU parecidos |
+| `verificar_credito` | Consulta la cuenta corriente de un cliente | `cuit`, `monto_neto` | Crédito disponible, mora, estado y si alcanza el crédito | Si el CUIT no existe, `encontrado: false`. Rechaza un monto negativo |
+| `registrar_pedido` | **Escribe.** Guarda un pedido aprobado | `mensaje_id`, `cuit`, `forma_pago`, `renglones`, `comentario` | Totales y `nuevo` | Si el mensaje ya tenía un pedido, `nuevo: false` y no lo cambia. Rechaza pedidos sin renglones, cantidades menores a 1, CUIT mal formados y campos de más |
+
+Pydantic valida las entradas. `registrar_pedido` solo se ejecuta después de `aprobacion_humana` ([ADR 0003](docs/decisiones/0003-registrar-pedidos-con-aprobacion.md)).
 
 ## El grafo
 
@@ -77,7 +92,6 @@ graph TD;
 	clasificar -. pedido .-> extraer_pedido;
 	clasificar -. derivar .-> derivar_humano;
 	extraer_pedido --> validar_pedido;
-	validar_pedido -. confirmar .-> confirmar_pedido;
 	validar_pedido -. humano .-> aprobacion_humana;
 	validar_pedido -. rechazar .-> rechazar_pedido;
 	validar_pedido -. derivar .-> derivar_humano;

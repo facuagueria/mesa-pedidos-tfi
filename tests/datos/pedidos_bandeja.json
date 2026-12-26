@@ -1,0 +1,558 @@
+[
+  {
+    "id": "MSG-009",
+    "pedido": {
+      "items": [
+        {
+          "sku": "AB-1020",
+          "cantidad": 200
+        },
+        {
+          "sku": "AB-1120",
+          "cantidad": 50
+        },
+        {
+          "sku": "ME-6030",
+          "cantidad": 10
+        }
+      ],
+      "forma_pago": "no_indica",
+      "plazo_dias": null,
+      "descuento_solicitado": null
+    },
+    "validacion": {
+      "decision": "confirmar",
+      "alertas": [],
+      "renglones": [
+        {
+          "sku": "AB-1020",
+          "nombre": "Disco de corte metal 115 x 1,0 mm",
+          "cantidad": 200,
+          "precio_lista": 3250.0,
+          "descuento": 17.0,
+          "neto": 539500.0,
+          "iva": 113295.0,
+          "deposito": "Cordoba"
+        },
+        {
+          "sku": "AB-1120",
+          "nombre": "Disco de desbaste 115 x 6,0 mm",
+          "cantidad": 50,
+          "precio_lista": 6800.0,
+          "descuento": 17.0,
+          "neto": 282200.0,
+          "iva": 59262.0,
+          "deposito": "Cordoba"
+        },
+        {
+          "sku": "ME-6030",
+          "nombre": "Cinta metrica 5 m x 25 mm",
+          "cantidad": 10,
+          "precio_lista": 12800.0,
+          "descuento": 17.0,
+          "neto": 106240.0,
+          "iva": 22310.4,
+          "deposito": "Cordoba"
+        }
+      ],
+      "neto_lista": 1118000.0,
+      "descuento_volumen": 5.0,
+      "neto": 927940.0,
+      "iva": 194867.4,
+      "total": 1122807.4,
+      "forma_pago": "cuenta_corriente",
+      "credito_disponible": 3220000.0
+    }
+  },
+  {
+    "id": "MSG-010",
+    "pedido": {
+      "items": [
+        {
+          "sku": "HE-4110",
+          "cantidad": 4
+        },
+        {
+          "sku": "HE-4500",
+          "cantidad": 2
+        },
+        {
+          "sku": "SE-5010",
+          "cantidad": 30
+        },
+        {
+          "sku": "SE-5055",
+          "cantidad": 100
+        }
+      ],
+      "forma_pago": "cuenta_corriente",
+      "plazo_dias": null,
+      "descuento_solicitado": null
+    },
+    "validacion": {
+      "decision": "confirmar",
+      "alertas": [],
+      "renglones": [
+        {
+          "sku": "HE-4110",
+          "nombre": "Amoladora angular 115 mm 900 W",
+          "cantidad": 4,
+          "precio_lista": 289000.0,
+          "descuento": 15.0,
+          "neto": 982600.0,
+          "iva": 206346.0,
+          "deposito": "Cordoba"
+        },
+        {
+          "sku": "HE-4500",
+          "nombre": "Soldadora inverter 200 A",
+          "cantidad": 2,
+          "precio_lista": 465000.0,
+          "descuento": 20.0,
+          "neto": 744000.0,
+          "iva": 156240.0,
+          "deposito": "Cordoba"
+        },
+        {
+          "sku": "SE-5010",
+          "nombre": "Casco de seguridad ABS con arnes",
+          "cantidad": 30,
+          "precio_lista": 18900.0,
+          "descuento": 20.0,
+          "neto": 453600.0,
+          "iva": 95256.0,
+          "deposito": "Cordoba"
+        },
+        {
+          "sku": "SE-5055",
+          "nombre": "Guante anticorte nivel 5 talle 9 (par)",
+          "cantidad": 100,
+          "precio_lista": 14200.0,
+          "descuento": 20.0,
+          "neto": 1136000.0,
+          "iva": 238560.0,
+          "deposito": "Cordoba"
+        }
+      ],
+      "neto_lista": 4073000.0,
+      "descuento_volumen": 8.0,
+      "neto": 3316200.0,
+      "iva": 696402.0,
+      "total": 4012602.0,
+      "forma_pago": "cuenta_corriente",
+      "credito_disponible": 5020000.0
+    }
+  },
+  {
+    "id": "MSG-011",
+    "pedido": {
+      "items": [
+        {
+          "sku": "SE-5025",
+          "cantidad": 20
+        },
+        {
+          "sku": "ME-6030",
+          "cantidad": 15
+        }
+      ],
+      "forma_pago": "anticipado",
+      "plazo_dias": null,
+      "descuento_solicitado": null
+    },
+    "validacion": {
+      "decision": "confirmar",
+      "alertas": [],
+      "renglones": [
+        {
+          "sku": "SE-5025",
+          "nombre": "Antiparra policarbonato incolora",
+          "cantidad": 20,
+          "precio_lista": 7400.0,
+          "descuento": 5.0,
+          "neto": 140600.0,
+          "iva": 29526.0,
+          "deposito": "Cordoba"
+        },
+        {
+          "sku": "ME-6030",
+          "nombre": "Cinta metrica 5 m x 25 mm",
+          "cantidad": 15,
+          "precio_lista": 12800.0,
+          "descuento": 5.0,
+          "neto": 182400.0,
+          "iva": 38304.0,
+          "deposito": "Cordoba"
+        }
+      ],
+      "neto_lista": 340000.0,
+      "descuento_volumen": 0.0,
+      "neto": 323000.0,
+      "iva": 67830.0,
+      "total": 390830.0,
+      "forma_pago": "anticipado",
+      "credito_disponible": 700000.0
+    }
+  },
+  {
+    "id": "MSG-012",
+    "pedido": {
+      "items": [
+        {
+          "sku": "LU-8010",
+          "cantidad": 6
+        },
+        {
+          "sku": "LU-8090",
+          "cantidad": 10
+        },
+        {
+          "sku": "FI-7075",
+          "cantidad": 2
+        }
+      ],
+      "forma_pago": "no_indica",
+      "plazo_dias": null,
+      "descuento_solicitado": null
+    },
+    "validacion": {
+      "decision": "confirmar",
+      "alertas": [],
+      "renglones": [
+        {
+          "sku": "LU-8010",
+          "nombre": "Aceite hidraulico ISO 68 x 20 L",
+          "cantidad": 6,
+          "precio_lista": 142000.0,
+          "descuento": 13.0,
+          "neto": 741240.0,
+          "iva": 155660.4,
+          "deposito": "Cordoba"
+        },
+        {
+          "sku": "LU-8090",
+          "nombre": "Grasa litio EP2 x 1 kg",
+          "cantidad": 10,
+          "precio_lista": 21300.0,
+          "descuento": 13.0,
+          "neto": 185310.0,
+          "iva": 38915.1,
+          "deposito": "Cordoba"
+        },
+        {
+          "sku": "FI-7075",
+          "nombre": "Juego de brocas HSS 19 piezas",
+          "cantidad": 2,
+          "precio_lista": 74000.0,
+          "descuento": 13.0,
+          "neto": 128760.0,
+          "iva": 27039.6,
+          "deposito": "Cordoba"
+        }
+      ],
+      "neto_lista": 1213000.0,
+      "descuento_volumen": 5.0,
+      "neto": 1055310.0,
+      "iva": 221615.1,
+      "total": 1276925.1,
+      "forma_pago": "cuenta_corriente",
+      "credito_disponible": 2860000.0
+    }
+  },
+  {
+    "id": "MSG-013",
+    "pedido": {
+      "items": [
+        {
+          "sku": "HE-4180",
+          "cantidad": 3
+        },
+        {
+          "sku": "NE-9010",
+          "cantidad": 1
+        },
+        {
+          "sku": "NE-9055",
+          "cantidad": 4
+        }
+      ],
+      "forma_pago": "cuenta_corriente",
+      "plazo_dias": 45,
+      "descuento_solicitado": null
+    },
+    "validacion": {
+      "decision": "humano",
+      "alertas": [
+        "El neto $2.771.000 supera el crédito disponible $1.550.000."
+      ],
+      "renglones": [
+        {
+          "sku": "HE-4180",
+          "nombre": "Amoladora angular 230 mm 2200 W",
+          "cantidad": 3,
+          "precio_lista": 612000.0,
+          "descuento": 15.0,
+          "neto": 1560600.0,
+          "iva": 327726.0,
+          "deposito": "Cordoba"
+        },
+        {
+          "sku": "NE-9010",
+          "nombre": "Compresor 50 L 2 HP monofasico",
+          "cantidad": 1,
+          "precio_lista": 585000.0,
+          "descuento": 20.0,
+          "neto": 468000.0,
+          "iva": 98280.0,
+          "deposito": "Cordoba"
+        },
+        {
+          "sku": "NE-9055",
+          "nombre": "Pistola de impacto neumatica 1/2 pulgada",
+          "cantidad": 4,
+          "precio_lista": 232000.0,
+          "descuento": 20.0,
+          "neto": 742400.0,
+          "iva": 155904.0,
+          "deposito": "Rosario"
+        }
+      ],
+      "neto_lista": 3349000.0,
+      "descuento_volumen": 8.0,
+      "neto": 2771000.0,
+      "iva": 581910.0,
+      "total": 3352910.0,
+      "forma_pago": "cuenta_corriente",
+      "credito_disponible": 1550000.0
+    }
+  },
+  {
+    "id": "MSG-014",
+    "pedido": {
+      "items": [
+        {
+          "sku": "SU-3041",
+          "cantidad": 2
+        },
+        {
+          "sku": "SU-3150",
+          "cantidad": 20
+        }
+      ],
+      "forma_pago": "cuenta_corriente",
+      "plazo_dias": 30,
+      "descuento_solicitado": null
+    },
+    "validacion": {
+      "decision": "humano",
+      "alertas": [
+        "El neto $930.900 supera el crédito disponible $90.000."
+      ],
+      "renglones": [
+        {
+          "sku": "SU-3041",
+          "nombre": "Morsa de banco 6 pulgadas fundicion",
+          "cantidad": 2,
+          "precio_lista": 187000.0,
+          "descuento": 13.0,
+          "neto": 325380.0,
+          "iva": 68329.8,
+          "deposito": "Cordoba"
+        },
+        {
+          "sku": "SU-3150",
+          "nombre": "Eslinga plana 2 toneladas x 3 m",
+          "cantidad": 20,
+          "precio_lista": 34800.0,
+          "descuento": 13.0,
+          "neto": 605520.0,
+          "iva": 127159.2,
+          "deposito": "Rosario"
+        }
+      ],
+      "neto_lista": 1070000.0,
+      "descuento_volumen": 5.0,
+      "neto": 930900.0,
+      "iva": 195489.0,
+      "total": 1126389.0,
+      "forma_pago": "cuenta_corriente",
+      "credito_disponible": 90000.0
+    }
+  },
+  {
+    "id": "MSG-015",
+    "pedido": {
+      "items": [
+        {
+          "sku": "ME-6080",
+          "cantidad": 5
+        },
+        {
+          "sku": "HE-4410",
+          "cantidad": 8
+        }
+      ],
+      "forma_pago": "cuenta_corriente",
+      "plazo_dias": 30,
+      "descuento_solicitado": null
+    },
+    "validacion": {
+      "decision": "humano",
+      "alertas": [
+        "El neto $5.018.200 supera el crédito disponible $110.000.",
+        "38 días de mora: todo pedido requiere autorización."
+      ],
+      "renglones": [
+        {
+          "sku": "ME-6080",
+          "nombre": "Nivel laser autonivelante 2 lineas",
+          "cantidad": 5,
+          "precio_lista": 327000.0,
+          "descuento": 16.0,
+          "neto": 1373400.0,
+          "iva": 288414.0,
+          "deposito": "Cordoba"
+        },
+        {
+          "sku": "HE-4410",
+          "nombre": "Sierra circular 184 mm 1400 W",
+          "cantidad": 8,
+          "precio_lista": 536000.0,
+          "descuento": 15.0,
+          "neto": 3644800.0,
+          "iva": 765408.0,
+          "deposito": "Rosario"
+        }
+      ],
+      "neto_lista": 5923000.0,
+      "descuento_volumen": 8.0,
+      "neto": 5018200.0,
+      "iva": 1053822.0,
+      "total": 6072022.0,
+      "forma_pago": "cuenta_corriente",
+      "credito_disponible": 110000.0
+    }
+  },
+  {
+    "id": "MSG-016",
+    "pedido": {
+      "items": [
+        {
+          "sku": "AB-1035",
+          "cantidad": 500
+        },
+        {
+          "sku": "AB-1120",
+          "cantidad": 300
+        },
+        {
+          "sku": "HE-4110",
+          "cantidad": 60
+        }
+      ],
+      "forma_pago": "no_indica",
+      "plazo_dias": null,
+      "descuento_solicitado": 25
+    },
+    "validacion": {
+      "decision": "humano",
+      "alertas": [
+        "Stock insuficiente de HE-4110: pide 60, hay 52.",
+        "Pide 25% de descuento y el tope es 15%: lo autoriza Gerencia.",
+        "El neto $18.731.000 supera el crédito disponible $2.300.000."
+      ],
+      "renglones": [
+        {
+          "sku": "AB-1035",
+          "nombre": "Disco de corte metal 180 x 1,6 mm",
+          "cantidad": 500,
+          "precio_lista": 5900.0,
+          "descuento": 20.0,
+          "neto": 2360000.0,
+          "iva": 495600.0,
+          "deposito": "Cordoba"
+        },
+        {
+          "sku": "AB-1120",
+          "nombre": "Disco de desbaste 115 x 6,0 mm",
+          "cantidad": 300,
+          "precio_lista": 6800.0,
+          "descuento": 20.0,
+          "neto": 1632000.0,
+          "iva": 342720.0,
+          "deposito": "Cordoba"
+        },
+        {
+          "sku": "HE-4110",
+          "nombre": "Amoladora angular 115 mm 900 W",
+          "cantidad": 60,
+          "precio_lista": 289000.0,
+          "descuento": 15.0,
+          "neto": 14739000.0,
+          "iva": 3095190.0,
+          "deposito": "Cordoba"
+        }
+      ],
+      "neto_lista": 22330000.0,
+      "descuento_volumen": 12.0,
+      "neto": 18731000.0,
+      "iva": 3933510.0,
+      "total": 22664510.0,
+      "forma_pago": "cuenta_corriente",
+      "credito_disponible": 2300000.0
+    }
+  },
+  {
+    "id": "MSG-017",
+    "pedido": {
+      "items": [
+        {
+          "sku": "SE-5090",
+          "cantidad": 10
+        },
+        {
+          "sku": "SU-3200",
+          "cantidad": 20
+        }
+      ],
+      "forma_pago": "cuenta_corriente",
+      "plazo_dias": 30,
+      "descuento_solicitado": null
+    },
+    "validacion": {
+      "decision": "rechazar",
+      "alertas": [
+        "Cliente suspendido con 95 días de mora: no se le toman pedidos en cuenta corriente, solo con pago anticipado."
+      ],
+      "renglones": [
+        {
+          "sku": "SE-5090",
+          "nombre": "Arnes de cuerpo entero 2 anillas",
+          "cantidad": 10,
+          "precio_lista": 148000.0,
+          "descuento": 13.0,
+          "neto": 1287600.0,
+          "iva": 270396.0,
+          "deposito": "Rosario"
+        },
+        {
+          "sku": "SU-3200",
+          "nombre": "Criquet de amarre 5 toneladas x 9 m",
+          "cantidad": 20,
+          "precio_lista": 47900.0,
+          "descuento": 13.0,
+          "neto": 833460.0,
+          "iva": 175026.6,
+          "deposito": "Rosario"
+        }
+      ],
+      "neto_lista": 2438000.0,
+      "descuento_volumen": 5.0,
+      "neto": 2121060.0,
+      "iva": 445422.6,
+      "total": 2566482.6,
+      "forma_pago": "cuenta_corriente",
+      "credito_disponible": 1650000.0
+    }
+  }
+]

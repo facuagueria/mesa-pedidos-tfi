@@ -1,4 +1,4 @@
-"""Un LLM y un retriever que cumplen los puertos sin red ni librerías."""
+"""Un LLM, un retriever y un registro de pedidos que cumplen los puertos sin red ni librerías."""
 
 from mesa_pedidos.application.modelos import (
     Clasificacion,
@@ -34,3 +34,17 @@ class RetrieverFalso:
 
     def buscar(self, pregunta):
         return self.fragmentos
+
+
+class PedidosEnMemoria:
+    def __init__(self):
+        self.pedidos = {}
+
+    def guardar(self, pedido):
+        if pedido.mensaje_id in self.pedidos:
+            return False
+        self.pedidos[pedido.mensaje_id] = pedido
+        return True
+
+    def buscar(self, mensaje_id):
+        return self.pedidos.get(mensaje_id)

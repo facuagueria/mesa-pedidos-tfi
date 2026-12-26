@@ -8,7 +8,7 @@ from mesa_pedidos.application.modelos import (
     PedidoSolicitado,
     RespuestaConsulta,
 )
-from mesa_pedidos.domain.modelos import Cliente, Producto
+from mesa_pedidos.domain.modelos import Cliente, PedidoConfirmado, Producto
 
 
 class CatalogoPort(Protocol):
@@ -23,6 +23,14 @@ class ClientesPort(Protocol):
     def buscar(self, cuit: str) -> Cliente | None:
         """Recibe el CUIT solo con dígitos."""
         ...
+
+
+class PedidosPort(Protocol):
+    def guardar(self, pedido: PedidoConfirmado) -> bool:
+        """Devuelve False, sin cambiar nada, si ese mensaje ya tenía un pedido."""
+        ...
+
+    def buscar(self, mensaje_id: str) -> PedidoConfirmado | None: ...
 
 
 class RetrieverPort(Protocol):

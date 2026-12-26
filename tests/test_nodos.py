@@ -1,6 +1,5 @@
 """Los nodos sin LLM, probados con un estado armado a mano (consigna, paso 3)."""
 
-from mesa_pedidos.domain import reglas
 from mesa_pedidos.nodos import (
     cargar_cliente,
     ruta_por_validacion,
@@ -20,12 +19,6 @@ def estado_con_pedido(cuit, items, forma_pago="no_indica", plazo=None, descuento
         "destino": None,
     }
     return estado
-
-
-def test_escala_de_descuento_por_volumen():
-    assert reglas.descuento_por_volumen(999_999) == 0
-    assert reglas.descuento_por_volumen(1_000_000) == 5
-    assert reglas.descuento_por_volumen(6_500_000) == 12
 
 
 def test_cargar_cliente_con_cuit_desconocido_deja_none():

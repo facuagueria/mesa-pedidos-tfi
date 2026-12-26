@@ -1,4 +1,4 @@
-"""Registrar un pedido confirmado, sin base de datos."""
+"""Registrar un pedido confirmado. Los dos adaptadores tienen que cumplir el mismo contrato."""
 
 import json
 from dataclasses import replace
@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 from falsos import PedidosEnMemoria
 
+from mesa_pedidos.adapters.pedidos_sqlite import PedidosSqlite
 from mesa_pedidos.application.registro import registrar_pedido
 from mesa_pedidos.domain.modelos import PedidoConfirmado, Renglon
 
@@ -35,6 +36,13 @@ PEDIDO = PedidoConfirmado(
 )
 
 
+@pytest.fixture(params=["memoria", "sqlite"])
+def pedidos(request, tmp_path):
+    if request.param == "memoria":
+        return PedidosEnMemoria()
+    return PedidosSqlite(tmp_path / "pedidos.sqlite")
+
+
 def test_los_totales_salen_de_los_renglones():
     assert (PEDIDO.neto, PEDIDO.iva, PEDIDO.total) == (1500.0, 262.5, 1762.5)
 
@@ -57,9 +65,7 @@ def test_los_totales_de_la_bandeja_coinciden_con_su_cotizacion(caso):
     assert pedido.total == validacion["total"]
 
 
-def test_un_pedido_nuevo_queda_guardado():
-    pedidos = PedidosEnMemoria()
-
+def test_un_pedido_nuevo_queda_guardado(pedidos):
     registro = registrar_pedido(PEDIDO, pedidos)
 
     assert registro.nuevo
@@ -67,8 +73,7 @@ def test_un_pedido_nuevo_queda_guardado():
     assert pedidos.buscar("MSG-010") is None
 
 
-def test_registrar_dos_veces_el_mismo_mensaje_deja_el_primero():
-    pedidos = PedidosEnMemoria()
+def test_registrar_dos_veces_el_mismo_mensaje_deja_el_primero(pedidos):
     registrar_pedido(PEDIDO, pedidos)
 
     registro = registrar_pedido(replace(PEDIDO, renglones=[renglon(9.0, 1.0)]), pedidos)

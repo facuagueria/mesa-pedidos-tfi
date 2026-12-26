@@ -2,10 +2,11 @@
 
 from functools import partial
 
-from mesa_pedidos import config, nodos
+from mesa_pedidos import config
+from mesa_pedidos.adapters import nodos
 from mesa_pedidos.adapters.datos_csv import CatalogoCsv, ClientesCsv
+from mesa_pedidos.adapters.nodos import ruta_por_validacion, ruta_post_aprobacion
 from mesa_pedidos.adapters.tools import crear_consultar_producto, crear_verificar_credito
-from mesa_pedidos.nodos import ruta_por_validacion, ruta_post_aprobacion
 
 CLIENTES = ClientesCsv(config.CLIENTES_CSV)
 

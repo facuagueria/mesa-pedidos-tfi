@@ -3,6 +3,7 @@
 from langchain_core.documents import Document
 from langchain_core.retrievers import BaseRetriever
 
+from mesa_pedidos import config
 from mesa_pedidos.adapters.indexado import cargar_paginas, partir_en_chunks
 from mesa_pedidos.adapters.retriever import (
     LangChainRetriever,
@@ -39,7 +40,7 @@ def test_rrf_premia_lo_que_aparece_arriba_en_las_dos_listas():
 
 def test_bm25_encuentra_el_sku_exacto_en_las_fichas():
     # El caso del MSG-004: para un embedding HE-4330 y HE-4335 son casi lo mismo
-    bm25 = crear_bm25(partir_en_chunks(cargar_paginas()), cantidad=1)
+    bm25 = crear_bm25(partir_en_chunks(cargar_paginas(config.DIR_POLITICAS)), cantidad=1)
     primero = bm25.invoke("el atornillador HE-4330 viene con bateria?")[0]
 
     assert "HE-4330" in primero.page_content

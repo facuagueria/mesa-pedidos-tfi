@@ -16,7 +16,6 @@ import sys
 from langgraph.types import Command
 
 from mesa_pedidos import config
-from mesa_pedidos.grafo import abrir_checkpointer, construir_grafo
 
 
 def cargar_mensaje(mensaje_id: str) -> dict:
@@ -61,8 +60,8 @@ def main() -> None:
     accion.add_argument("--de-nuevo", action="store_true", help="Borra el checkpoint y reprocesa")
     args = parser.parse_args()
 
-    checkpointer = abrir_checkpointer()
-    grafo = construir_grafo(checkpointer=checkpointer)
+    checkpointer = config.abrir_checkpointer()
+    grafo = config.crear_grafo(checkpointer)
     configuracion = {"configurable": {"thread_id": args.mensaje_id}}
     estado = grafo.get_state(configuracion)
 

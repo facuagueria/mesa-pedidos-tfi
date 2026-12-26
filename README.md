@@ -11,9 +11,9 @@ El informe de dos carillas está en [INFORME.md](INFORME.md) y los resultados de
 Requisitos: [uv](https://docs.astral.sh/uv/) y una clave gratuita de [Google AI Studio](https://aistudio.google.com/apikey).
 
 ```bash
-uv sync                                           # crea el entorno e instala las dependencias
-cp .env.example .env                              # y completar GOOGLE_API_KEY
-uv run python -m mesa_pedidos.adapters.indexado   # indexa los PDF una sola vez
+uv sync                    # crea el entorno e instala las dependencias
+cp .env.example .env       # y completar GOOGLE_API_KEY
+uv run python indexar.py   # indexa los PDF una sola vez
 ```
 
 Procesar un mensaje de `datos/bandeja.jsonl`:
@@ -54,11 +54,12 @@ mesa_pedidos/
 │   ├── indexado.py    PDF → páginas → chunks → embeddings → FAISS en disco
 │   ├── retriever.py   BM25 + denso fusionados con Reciprocal Rank Fusion
 │   ├── llm.py         prompts, esquemas de salida y Gemini
-│   └── tools.py       consultar_producto y verificar_credito para LangChain
-├── config.py     rutas, modelos y retriever (se leen del .env)
-├── estado.py     EstadoPedido (TypedDict + reducer)
-├── nodos.py      los 9 nodos y los 3 routers
-└── grafo.py      el cableado, RetryPolicy y SqliteSaver
+│   ├── tools.py       consultar_producto y verificar_credito para LangChain
+│   ├── estado.py      EstadoPedido (TypedDict + reducer)
+│   ├── nodos.py       los 9 nodos y los 3 routers
+│   └── grafo.py       el cableado del grafo, RetryPolicy y SqliteSaver
+└── config.py     lee el .env y conecta los adaptadores (composition root)
+indexar.py        indexa los PDF de políticas
 correr.py         procesa un mensaje y maneja la aprobación
 preguntar.py      responde una pregunta suelta con el RAG, sin pasar por el grafo
 evaluar.py        corre los 20 casos contra el golden set
@@ -88,7 +89,7 @@ graph TD;
 	derivar_humano --> __end__;
 ```
 
-Se genera con `uv run python -m mesa_pedidos.grafo`.
+Se genera con `uv run python -m mesa_pedidos.adapters.grafo`.
 
 ## Stack
 

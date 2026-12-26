@@ -1,4 +1,4 @@
-"""Rutas y configuración compartidas por todo el paquete.
+"""La configuración y el composition root: el único lugar que elige y conecta adaptadores.
 
 Todo lo que dependa del entorno (claves, modelos) se lee de variables de entorno,
 y todas las rutas se arman desde la raíz del repo para que los scripts funcionen
@@ -9,6 +9,13 @@ import os
 from pathlib import Path
 
 from dotenv import load_dotenv
+from langchain_community.vectorstores import FAISS
+from langgraph.checkpoint.base import BaseCheckpointSaver
+from langgraph.graph.state import CompiledStateGraph
+
+from mesa_pedidos.adapters import grafo, indexado, llm, retriever
+from mesa_pedidos.adapters.datos_csv import CatalogoCsv, ClientesCsv
+from mesa_pedidos.application.puertos import LLMPort, RetrieverPort
 
 RAIZ = Path(__file__).resolve().parent.parent
 
@@ -34,3 +41,36 @@ MODELO_EMBEDDINGS = os.getenv("MODELO_EMBEDDINGS", "gemini-embedding-001")
 # Retriever: "hibrido" (BM25 + denso, Clase 5) o "denso" (solo FAISS). Se puede
 # cambiar para comparar las dos configuraciones con evaluar.py.
 RETRIEVER = os.getenv("RETRIEVER", "hibrido")
+
+
+def crear_llm() -> LLMPort:
+    return llm.crear_llm(MODELO_LLM)
+
+
+def crear_retriever() -> RetrieverPort:
+    indice = indexado.cargar_indice(
+        indexado.crear_embeddings(MODELO_EMBEDDINGS), MODELO_EMBEDDINGS, DIR_POLITICAS, DIR_INDICE
+    )
+    chunks = indexado.partir_en_chunks(indexado.cargar_paginas(DIR_POLITICAS))
+    return retriever.crear_retriever(RETRIEVER, indice, chunks)
+
+
+def reconstruir_indice() -> FAISS:
+    """Vuelve a indexar los PDF aunque ya exista un índice."""
+    return indexado.construir_indice(
+        indexado.crear_embeddings(MODELO_EMBEDDINGS), MODELO_EMBEDDINGS, DIR_POLITICAS, DIR_INDICE
+    )
+
+
+def abrir_checkpointer() -> BaseCheckpointSaver:
+    return grafo.abrir_checkpointer(CHECKPOINTS_DB)
+
+
+def crear_grafo(checkpointer: BaseCheckpointSaver) -> CompiledStateGraph:
+    return grafo.construir_grafo(
+        llm=crear_llm(),
+        retriever=crear_retriever(),
+        catalogo=CatalogoCsv(CATALOGO_CSV),
+        clientes=ClientesCsv(CLIENTES_CSV),
+        checkpointer=checkpointer,
+    )

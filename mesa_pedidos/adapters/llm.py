@@ -13,7 +13,6 @@ from langchain_core.prompts import ChatPromptTemplate
 from langchain_google_genai import ChatGoogleGenerativeAI
 from pydantic import BaseModel, Field
 
-from mesa_pedidos import config
 from mesa_pedidos.application import modelos
 
 SIN_INFORMACION = "No tengo esa información en las políticas de la empresa."
@@ -197,7 +196,7 @@ def formatear_contexto(fragmentos: list[modelos.Fragmento]) -> str:
     return "\n\n".join(f"[{f.documento}, pág. {f.pagina}]\n{f.texto}" for f in fragmentos)
 
 
-def crear_llm() -> LangChainLLM:
+def crear_llm(modelo: str) -> LangChainLLM:
     # Sin temperature: desde gemini-3.6-flash y 3.5-flash-lite Google la deja fija y
     # la ignora (con un warning en cada llamada si se la pasamos).
     # timeout y pocos reintentos propios: si Gemini no responde, preferimos un error
@@ -206,7 +205,7 @@ def crear_llm() -> LangChainLLM:
     # pensar mucho, y así cada llamada tarda y gasta menos.
     return LangChainLLM(
         ChatGoogleGenerativeAI(
-            model=config.MODELO_LLM,
+            model=modelo,
             timeout=45,
             max_retries=1,
             reasoning_effort="low",

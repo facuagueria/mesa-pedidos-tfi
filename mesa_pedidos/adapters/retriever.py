@@ -15,12 +15,11 @@ import re
 import unicodedata
 
 from langchain_community.retrievers import BM25Retriever
+from langchain_community.vectorstores import FAISS
 from langchain_core.callbacks import CallbackManagerForRetrieverRun
 from langchain_core.documents import Document
 from langchain_core.retrievers import BaseRetriever
 
-from mesa_pedidos import config
-from mesa_pedidos.adapters.indexado import cargar_indice, cargar_paginas, partir_en_chunks
 from mesa_pedidos.application.modelos import Fragmento
 
 # Cuántos chunks se le pasan al LLM. Con uno solo es fácil quedarse sin el dato
@@ -83,18 +82,17 @@ def crear_bm25(chunks: list[Document], cantidad: int) -> BM25Retriever:
     return BM25Retriever.from_documents(chunks, k=cantidad, preprocess_func=tokenizar)
 
 
-def crear_retriever_hibrido(cantidad: int = 4) -> RetrieverHibrido:
+def crear_retriever(tipo: str, indice: FAISS, chunks: list[Document]) -> LangChainRetriever:
+    """`denso` busca solo en FAISS; cualquier otro valor usa la búsqueda híbrida."""
+    if tipo == "denso":
+        return LangChainRetriever(indice.as_retriever(search_kwargs={"k": CANTIDAD_CHUNKS}))
     # Cada retriever trae el doble de candidatos y la fusión se queda con los mejores.
     # BM25 no necesita embeddings: se arma en memoria con los mismos chunks del índice.
-    candidatos = cantidad * 2
-    denso = cargar_indice().as_retriever(search_kwargs={"k": candidatos})
-    bm25 = crear_bm25(partir_en_chunks(cargar_paginas()), candidatos)
-    return RetrieverHibrido(denso=denso, bm25=bm25, cantidad=cantidad)
-
-
-def crear_retriever() -> LangChainRetriever:
-    if config.RETRIEVER == "denso":
-        return LangChainRetriever(
-            cargar_indice().as_retriever(search_kwargs={"k": CANTIDAD_CHUNKS})
+    candidatos = CANTIDAD_CHUNKS * 2
+    return LangChainRetriever(
+        RetrieverHibrido(
+            denso=indice.as_retriever(search_kwargs={"k": candidatos}),
+            bm25=crear_bm25(chunks, candidatos),
+            cantidad=CANTIDAD_CHUNKS,
         )
-    return LangChainRetriever(crear_retriever_hibrido(CANTIDAD_CHUNKS))
+    )

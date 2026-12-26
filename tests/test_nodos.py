@@ -89,4 +89,6 @@ def test_un_sku_inexistente_se_deriva_con_sugerencias():
 
 def test_los_routers_solo_traducen_la_decision():
     assert ruta_por_validacion({"validacion": {"decision": "humano"}}) == "humano"
+    assert ruta_por_validacion({"validacion": {"decision": "confirmar"}}) == "humano"
+    assert ruta_por_validacion({"validacion": {"decision": "rechazar"}}) == "rechazar"
     assert ruta_post_aprobacion({"decision_humana": {"aprobado": False}}) == "rechaza"

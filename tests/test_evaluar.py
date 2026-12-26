@@ -1,11 +1,13 @@
 """La comparación contra el golden set, con casos armados a mano."""
 
+import pytest
+
 from evaluar import comparar, resumir
 
 
 def obtenido(**cambios):
     base = {"intencion": "consulta", "ruta": "responder_consulta", "respuesta": "", "citas": []}
-    base.update({"items": [], **cambios})
+    base.update({"items": [], "freno": False, **cambios})
     return base
 
 
@@ -33,6 +35,24 @@ def test_precision_y_recall_de_los_items():
     assert comparacion["items_precision"] == 1.0
     assert comparacion["items_recall"] == 0.5
     assert not comparacion["ruta_ok"]
+
+
+@pytest.mark.parametrize(
+    ("ruta", "freno", "correcto"),
+    [
+        ("confirmar_pedido", True, True),
+        ("confirmar_pedido", False, False),
+        ("aprobacion_humana", True, True),
+        ("rechazar_pedido", False, True),
+        ("rechazar_pedido", True, False),
+    ],
+)
+def test_los_pedidos_que_se_pueden_aceptar_tienen_que_frenar(ruta, freno, correcto):
+    esperado = {"intencion": "pedido", "ruta": ruta}
+    comparacion = comparar(obtenido(intencion="pedido", ruta=ruta, freno=freno), esperado)
+
+    assert comparacion["ruta_ok"]
+    assert comparacion["freno_ok"] is correcto
 
 
 def test_los_casos_con_error_no_cuentan_en_las_metricas():

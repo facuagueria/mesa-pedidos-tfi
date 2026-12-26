@@ -11,9 +11,9 @@ El informe de dos carillas está en [INFORME.md](INFORME.md) y los resultados de
 Requisitos: [uv](https://docs.astral.sh/uv/) y una clave gratuita de [Google AI Studio](https://aistudio.google.com/apikey).
 
 ```bash
-uv sync                                  # crea el entorno e instala las dependencias
-cp .env.example .env                     # y completar GOOGLE_API_KEY
-uv run python -m mesa_pedidos.indexado   # indexa los PDF una sola vez
+uv sync                                           # crea el entorno e instala las dependencias
+cp .env.example .env                              # y completar GOOGLE_API_KEY
+uv run python -m mesa_pedidos.adapters.indexado   # indexa los PDF una sola vez
 ```
 
 Procesar un mensaje de `datos/bandeja.jsonl`:
@@ -49,15 +49,18 @@ uv run ruff check . && uv run ruff format --check .
 mesa_pedidos/
 ├── domain/       el negocio en Python puro, sin librerías externas
 ├── application/  casos de uso y puertos: qué necesita la aplicación del exterior
-├── adapters/     la tecnología que cumple los puertos (CSV) y las tools de LangChain
+├── adapters/     la tecnología que cumple los puertos
+│   ├── datos_csv.py   catálogo y clientes
+│   ├── indexado.py    PDF → páginas → chunks → embeddings → FAISS en disco
+│   ├── retriever.py   BM25 + denso fusionados con Reciprocal Rank Fusion
+│   ├── llm.py         prompts, esquemas de salida y Gemini
+│   └── tools.py       consultar_producto y verificar_credito para LangChain
 ├── config.py     rutas, modelos y retriever (se leen del .env)
-├── indexado.py   PDF → páginas → chunks → embeddings → FAISS en disco
-├── retriever.py  BM25 + denso fusionados con Reciprocal Rank Fusion
-├── rag.py        pregunta → chunks → LLM → respuesta con citas verificadas
-├── estado.py     EstadoPedido (TypedDict + reducer) y modelos de Pydantic
+├── estado.py     EstadoPedido (TypedDict + reducer)
 ├── nodos.py      los 9 nodos y los 3 routers
 └── grafo.py      el cableado, RetryPolicy y SqliteSaver
 correr.py         procesa un mensaje y maneja la aprobación
+preguntar.py      responde una pregunta suelta con el RAG, sin pasar por el grafo
 evaluar.py        corre los 20 casos contra el golden set
 datos/            PDFs, CSVs, bandeja y golden set de la cátedra
 artefactos/       índice FAISS y checkpoints (no se versionan)

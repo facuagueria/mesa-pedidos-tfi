@@ -19,7 +19,13 @@ from langchain_core.callbacks import CallbackManagerForRetrieverRun
 from langchain_core.documents import Document
 from langchain_core.retrievers import BaseRetriever
 
-from mesa_pedidos.indexado import cargar_indice, cargar_paginas, partir_en_chunks
+from mesa_pedidos import config
+from mesa_pedidos.adapters.indexado import cargar_indice, cargar_paginas, partir_en_chunks
+from mesa_pedidos.application.modelos import Fragmento
+
+# Cuántos chunks se le pasan al LLM. Con uno solo es fácil quedarse sin el dato
+# (Clase 4, "errores frecuentes"); con muchos aparece el "lost in the middle".
+CANTIDAD_CHUNKS = 4
 
 # Valor estándar de RRF: amortigua la diferencia entre el puesto 1 y el 2
 K_RRF = 60
@@ -60,6 +66,19 @@ class RetrieverHibrido(BaseRetriever):
         return fusionar_rrf(rankings)[: self.cantidad]
 
 
+class LangChainRetriever:
+    """Cumple `RetrieverPort` con cualquier retriever de LangChain."""
+
+    def __init__(self, retriever: BaseRetriever) -> None:
+        self._retriever = retriever
+
+    def buscar(self, pregunta: str) -> list[Fragmento]:
+        return [
+            Fragmento(d.page_content, d.metadata["documento"], d.metadata["pagina"])
+            for d in self._retriever.invoke(pregunta)
+        ]
+
+
 def crear_bm25(chunks: list[Document], cantidad: int) -> BM25Retriever:
     return BM25Retriever.from_documents(chunks, k=cantidad, preprocess_func=tokenizar)
 
@@ -71,3 +90,11 @@ def crear_retriever_hibrido(cantidad: int = 4) -> RetrieverHibrido:
     denso = cargar_indice().as_retriever(search_kwargs={"k": candidatos})
     bm25 = crear_bm25(partir_en_chunks(cargar_paginas()), candidatos)
     return RetrieverHibrido(denso=denso, bm25=bm25, cantidad=cantidad)
+
+
+def crear_retriever() -> LangChainRetriever:
+    if config.RETRIEVER == "denso":
+        return LangChainRetriever(
+            cargar_indice().as_retriever(search_kwargs={"k": CANTIDAD_CHUNKS})
+        )
+    return LangChainRetriever(crear_retriever_hibrido(CANTIDAD_CHUNKS))

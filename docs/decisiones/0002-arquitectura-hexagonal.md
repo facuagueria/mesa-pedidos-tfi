@@ -15,7 +15,7 @@ Dividir el paquete en tres capas. Las dependencias apuntan siempre hacia adentro
 |---|---|---|
 | `domain/` | Modelos y reglas del negocio | Python estándar |
 | `application/` | Casos de uso y puertos | Python estándar y `domain/` |
-| `adapters/` | La tecnología: CSV y LangChain | Todo |
+| `adapters/` | La tecnología: CSV, FAISS, BM25, LangChain y Gemini | Todo |
 
 - **Los puertos son `Protocol`.** Un adaptador cumple un puerto si tiene los mismos métodos, sin heredar de nada. Así los tests usan clases en memoria.
 - **Un test vigila la regla.** `tests/test_arquitectura.py` falla si `domain/` o `application/` importan algo que no les corresponde.
@@ -30,4 +30,4 @@ Dividir el paquete en tres capas. Las dependencias apuntan siempre hacia adentro
 - Las reglas y los casos de uso se prueban sin red, sin clave y sin archivos.
 - Pasar de los CSV a una base es escribir otro adaptador.
 - Hay más archivos, y algunos datos se convierten al cruzar una capa. El estado del grafo, por ejemplo, guarda `dict` y no modelos del dominio.
-- El LLM, el retriever y los nodos del grafo todavía no están detrás de puertos. Es lo que sigue en este refactor.
+- Los prompts quedan en el adaptador del LLM, porque están ajustados a un modelo. `LLMPort` describe tareas del negocio (clasificar, extraer un pedido, responder) y no una llamada genérica a un chat.

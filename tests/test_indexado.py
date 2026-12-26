@@ -2,7 +2,7 @@
 
 from langchain_core.embeddings import DeterministicFakeEmbedding
 
-from mesa_pedidos import indexado
+from mesa_pedidos.adapters import indexado
 
 
 def test_cada_pagina_trae_documento_y_numero_de_pagina():

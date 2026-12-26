@@ -2,32 +2,19 @@
 
 import sqlite3
 
-from langchain_core.documents import Document
-from langchain_core.retrievers import BaseRetriever
-from langchain_core.runnables import RunnableLambda
+from falsos import LLMFalso, RetrieverFalso
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.types import Command
 
-from mesa_pedidos.estado import Clasificacion, ItemPedido, PedidoExtraido
-from mesa_pedidos.grafo import construir_grafo, es_error_transitorio
-from mesa_pedidos.rag import Cita, RespuestaConsulta
-
-
-class LLMFalso:
-    """Devuelve una respuesta fija por cada modelo de Pydantic que se le pide."""
-
-    def __init__(self, *respuestas):
-        self.respuestas = {type(r): r for r in respuestas}
-
-    def with_structured_output(self, esquema):
-        return RunnableLambda(lambda _: self.respuestas[esquema])
-
-
-class RetrieverFalso(BaseRetriever):
-    def _get_relevant_documents(self, query, *, run_manager):
-        texto = "Zona 5 - Patagonia: flete $175.000"
-        return [Document(texto, metadata={"documento": "logistica.pdf", "pagina": 1})]
+from mesa_pedidos.application.modelos import (
+    Cita,
+    Clasificacion,
+    ItemSolicitado,
+    PedidoSolicitado,
+    RespuestaConsulta,
+)
+from mesa_pedidos.grafo import construir_grafo, dibujar, es_error_transitorio
 
 
 def mensaje(cuit, texto="..."):
@@ -35,8 +22,10 @@ def mensaje(cuit, texto="..."):
 
 
 def pedido(*items, forma_pago="cuenta_corriente"):
-    return PedidoExtraido(
-        items=[ItemPedido(sku=sku, cantidad=cantidad, descripcion="") for sku, cantidad in items],
+    return PedidoSolicitado(
+        items=[
+            ItemSolicitado(sku=sku, cantidad=cantidad, descripcion="") for sku, cantidad in items
+        ],
         forma_pago=forma_pago,
     )
 
@@ -48,6 +37,7 @@ def test_una_consulta_se_responde_con_cita():
     llm = LLMFalso(
         Clasificacion(intencion="consulta", motivo="pregunta por el flete"),
         RespuestaConsulta(
+            razonamiento="",
             respuesta="$175.000",
             citas=[Cita(documento="logistica.pdf", pagina=1)],
             contexto_suficiente=True,
@@ -128,3 +118,7 @@ def test_si_gerencia_aprueba_se_confirma():
 def test_solo_se_reintentan_los_errores_pasajeros():
     assert es_error_transitorio(Exception("429 RESOURCE_EXHAUSTED: quota exceeded"))
     assert not es_error_transitorio(Exception("400 INVALID_ARGUMENT: schema"))
+
+
+def test_el_grafo_se_puede_dibujar_sin_llm_ni_indice():
+    assert "validar_pedido -. &nbsp;humano&nbsp; .-> aprobacion_humana;" in dibujar()

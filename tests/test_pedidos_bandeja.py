@@ -4,11 +4,11 @@ import json
 from pathlib import Path
 
 import pytest
+from falsos import LLMFalso, RetrieverFalso
 from langgraph.checkpoint.memory import InMemorySaver
-from test_grafo import LLMFalso, RetrieverFalso
 
 from evaluar import leer_bandeja
-from mesa_pedidos.estado import Clasificacion, PedidoExtraido
+from mesa_pedidos.application.modelos import Clasificacion, ItemSolicitado, PedidoSolicitado
 from mesa_pedidos.grafo import construir_grafo
 
 REFERENCIA = Path(__file__).parent / "datos" / "pedidos_bandeja.json"
@@ -18,10 +18,10 @@ MENSAJES = {mensaje["id"]: mensaje for mensaje in leer_bandeja()}
 
 @pytest.mark.parametrize("caso", CASOS, ids=lambda caso: caso["id"])
 def test_el_pedido_se_valida_igual_que_en_la_referencia(caso):
-    items = [{**item, "descripcion": ""} for item in caso["pedido"]["items"]]
+    items = [ItemSolicitado(**item, descripcion="") for item in caso["pedido"]["items"]]
     llm = LLMFalso(
         Clasificacion(intencion="pedido", motivo=""),
-        PedidoExtraido(**(caso["pedido"] | {"items": items})),
+        PedidoSolicitado(**(caso["pedido"] | {"items": items})),
     )
     grafo = construir_grafo(llm, RetrieverFalso(), InMemorySaver())
 

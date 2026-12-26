@@ -146,7 +146,7 @@ def test_solo_se_reintentan_los_errores_pasajeros():
 
 
 def test_solo_se_confirma_despues_de_la_aprobacion_humana():
-    aristas = construir_grafo(*[object()] * 4).get_graph().edges
+    aristas = construir_grafo(*[object()] * 5).get_graph().edges
 
     assert {a.source for a in aristas if a.target == "confirmar_pedido"} == {"aprobacion_humana"}
 

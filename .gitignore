@@ -2,7 +2,7 @@
 .venv/
 .env
 
-# Artefactos generados: índice FAISS y checkpoints de SQLite (se regeneran, no se versionan)
+# Artefactos generados: índice FAISS, checkpoints y pedidos en SQLite (no se versionan)
 artefactos/*
 !artefactos/.gitkeep
 

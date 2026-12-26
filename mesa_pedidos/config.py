@@ -15,6 +15,7 @@ from langgraph.graph.state import CompiledStateGraph
 
 from mesa_pedidos.adapters import grafo, indexado, llm, retriever
 from mesa_pedidos.adapters.datos_csv import CatalogoCsv, ClientesCsv
+from mesa_pedidos.adapters.pedidos_sqlite import PedidosSqlite
 from mesa_pedidos.application.puertos import LLMPort, RetrieverPort
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -33,6 +34,7 @@ GOLDEN_SET_JSON = DIR_DATOS / "golden_set.json"
 DIR_ARTEFACTOS = RAIZ / "artefactos"
 DIR_INDICE = DIR_ARTEFACTOS / "indice_faiss"
 CHECKPOINTS_DB = DIR_ARTEFACTOS / "checkpoints.sqlite"
+PEDIDOS_DB = DIR_ARTEFACTOS / "pedidos.sqlite"
 
 # Modelos
 MODELO_LLM = os.getenv("MODELO_LLM", "gemini-3.5-flash-lite")
@@ -72,5 +74,6 @@ def crear_grafo(checkpointer: BaseCheckpointSaver) -> CompiledStateGraph:
         retriever=crear_retriever(),
         catalogo=CatalogoCsv(CATALOGO_CSV),
         clientes=ClientesCsv(CLIENTES_CSV),
+        pedidos=PedidosSqlite(PEDIDOS_DB),
         checkpointer=checkpointer,
     )

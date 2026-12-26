@@ -21,11 +21,16 @@ from langgraph.types import RetryPolicy
 
 from mesa_pedidos.adapters import nodos
 from mesa_pedidos.adapters.estado import EstadoPedido
-from mesa_pedidos.adapters.tools import crear_consultar_producto, crear_verificar_credito
+from mesa_pedidos.adapters.tools import (
+    crear_consultar_producto,
+    crear_registrar_pedido,
+    crear_verificar_credito,
+)
 from mesa_pedidos.application.puertos import (
     CatalogoPort,
     ClientesPort,
     LLMPort,
+    PedidosPort,
     RetrieverPort,
 )
 
@@ -58,6 +63,7 @@ def construir_grafo(
     retriever: RetrieverPort,
     catalogo: CatalogoPort,
     clientes: ClientesPort,
+    pedidos: PedidosPort,
     checkpointer: BaseCheckpointSaver | None = None,
 ) -> CompiledStateGraph:
     grafo = StateGraph(EstadoPedido)
@@ -81,7 +87,10 @@ def construir_grafo(
         ),
     )
     grafo.add_node("aprobacion_humana", nodos.aprobacion_humana)
-    grafo.add_node("confirmar_pedido", nodos.confirmar_pedido)
+    grafo.add_node(
+        "confirmar_pedido",
+        partial(nodos.confirmar_pedido, registrar_pedido=crear_registrar_pedido(pedidos)),
+    )
     grafo.add_node("rechazar_pedido", nodos.rechazar_pedido)
     grafo.add_node("derivar_humano", nodos.derivar_humano)
 
@@ -124,7 +133,7 @@ def construir_grafo(
 def dibujar() -> str:
     """El grafo en Mermaid. No ejecuta ningún nodo, así que no necesita adaptadores."""
     sin_uso = object()
-    return construir_grafo(sin_uso, sin_uso, sin_uso, sin_uso).get_graph().draw_mermaid()
+    return construir_grafo(sin_uso, sin_uso, sin_uso, sin_uso, sin_uso).get_graph().draw_mermaid()
 
 
 if __name__ == "__main__":

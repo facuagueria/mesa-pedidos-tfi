@@ -199,9 +199,22 @@ def ruta_post_aprobacion(estado: EstadoPedido) -> str:
 # --- Hojas -------------------------------------------------------------------------
 
 
-def confirmar_pedido(estado: EstadoPedido) -> dict:
-    total = estado["validacion"]["total"]
-    return {"resultado": "confirmado", "log": [f"confirmar_pedido: total {pesos(total)}"]}
+def confirmar_pedido(estado: EstadoPedido, registrar_pedido: BaseTool) -> dict:
+    """Guarda el pedido con los mismos renglones que vio la persona al aprobarlo."""
+    registro = registrar_pedido.invoke(
+        {
+            "mensaje_id": estado["mensaje"]["id"],
+            "cuit": estado["cliente"]["cuit"],
+            "forma_pago": estado["validacion"]["forma_pago"],
+            "renglones": estado["validacion"]["renglones"],
+            "comentario": estado["decision_humana"]["comentario"],
+        }
+    )
+    total = pesos(registro["total"])
+    detalle = (
+        f"total {total}" if registro["nuevo"] else f"ya estaba registrado con un total de {total}"
+    )
+    return {"resultado": "confirmado", "log": [f"confirmar_pedido: {detalle}"]}
 
 
 def rechazar_pedido(estado: EstadoPedido) -> dict:

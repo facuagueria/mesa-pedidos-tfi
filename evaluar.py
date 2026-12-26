@@ -8,6 +8,9 @@ Los dos números que pide la consigna:
 1. cuántos de los 20 mensajes salieron por la rama correcta, y
 2. en cuántas de las 8 consultas aparece el dato clave.
 
+La rama de un pedido es lo que decidieron las reglas. Que además haya frenado a esperar a
+una persona se mide aparte, porque frenan todos los que se pueden aceptar.
+
 Si un caso falla (por ejemplo, por cuota agotada) queda anotado con su error y la
 próxima corrida lo reintenta sin repetir los que ya salieron bien.
 """
@@ -33,6 +36,12 @@ RUTA_POR_RESULTADO = {
     "derivado": "derivar_humano",
 }
 
+# Un pedido frenado se clasifica por lo que decidieron las reglas
+RUTA_POR_DECISION = {
+    "confirmar": "confirmar_pedido",
+    "humano": "aprobacion_humana",
+}
+
 
 def leer_bandeja() -> list[dict]:
     with config.BANDEJA_JSONL.open(encoding="utf-8") as archivo:
@@ -51,13 +60,18 @@ def correr_caso(grafo, mensaje: dict) -> dict:
     grafo.invoke({"mensaje": mensaje, "log": []}, configuracion)
     estado = grafo.get_state(configuracion)
     valores = estado.values
-    # Si quedó frenado en el interrupt, la rama es la de aprobación humana
-    ruta = "aprobacion_humana" if estado.interrupts else RUTA_POR_RESULTADO[valores["resultado"]]
+    freno = bool(estado.interrupts)
+    ruta = (
+        RUTA_POR_DECISION[valores["validacion"]["decision"]]
+        if freno
+        else RUTA_POR_RESULTADO[valores["resultado"]]
+    )
     respuesta = valores.get("respuesta") or {}
     pedido = valores.get("pedido") or {}
     return {
         "intencion": valores.get("intencion"),
         "ruta": ruta,
+        "freno": freno,
         "respuesta": respuesta.get("respuesta"),
         "citas": respuesta.get("citas", []),
         "items": [{"sku": i["sku"], "cantidad": i["cantidad"]} for i in pedido.get("items", [])],
@@ -79,6 +93,9 @@ def comparar(obtenido: dict, esperado: dict) -> dict:
         comparacion["datos_faltantes"] = faltan
         documentos = {c["documento"] for c in obtenido["citas"]}
         comparacion["documento_ok"] = esperado.get("documento") in documentos
+    if esperado["intencion"] == "pedido":
+        se_puede_aceptar = esperado["ruta"] in RUTA_POR_DECISION.values()
+        comparacion["freno_ok"] = obtenido["freno"] == se_puede_aceptar
     if esperado.get("items"):
         # Extra de la consigna: precisión y recall de los renglones extraídos
         extraidos = {(i["sku"].upper(), i["cantidad"]) for i in obtenido["items"]}
@@ -92,6 +109,7 @@ def comparar(obtenido: dict, esperado: dict) -> dict:
 def resumir(casos: list[dict]) -> dict:
     evaluados = [c for c in casos if "error" not in c]
     consultas = [c for c in evaluados if c["esperado"]["intencion"] == "consulta"]
+    con_freno = [c for c in evaluados if "freno_ok" in c["comparacion"]]
     con_items = [c for c in evaluados if "items_recall" in c["comparacion"]]
 
     def promedio(clave: str) -> float | None:
@@ -107,6 +125,8 @@ def resumir(casos: list[dict]) -> dict:
         "consultas_evaluadas": len(consultas),
         "consultas_con_dato_clave": sum(c["comparacion"]["dato_clave_ok"] for c in consultas),
         "consultas_con_documento_citado": sum(c["comparacion"]["documento_ok"] for c in consultas),
+        "pedidos_con_freno_medido": len(con_freno),
+        "pedidos_con_freno_correcto": sum(c["comparacion"]["freno_ok"] for c in con_freno),
         "items_precision_promedio": promedio("items_precision"),
         "items_recall_promedio": promedio("items_recall"),
     }
@@ -167,6 +187,10 @@ def main() -> None:
     print(
         f"Dato clave en consultas: {metricas['consultas_con_dato_clave']}"
         f"/{metricas['consultas_evaluadas']}"
+    )
+    print(
+        f"Freno correcto en pedidos: {metricas['pedidos_con_freno_correcto']}"
+        f"/{metricas['pedidos_con_freno_medido']}"
     )
     if metricas["casos_con_error"]:
         print(

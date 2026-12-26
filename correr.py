@@ -40,7 +40,7 @@ def ejecutar(grafo, entrada, configuracion: dict) -> None:
 def mostrar(grafo, configuracion: dict) -> None:
     estado = grafo.get_state(configuracion)
     if estado.interrupts:
-        print("\n⏸  Esperando aprobación de Gerencia Comercial:")
+        print("\n⏸  Esperando que una persona lo apruebe:")
         print(json.dumps(estado.interrupts[0].value, indent=2, ensure_ascii=False))
         return
     valores = estado.values

@@ -12,6 +12,7 @@ from dataclasses import asdict, fields
 
 from langchain_core.tools import BaseTool
 from langgraph.types import interrupt
+from pydantic import BaseModel, StrictBool
 
 from mesa_pedidos.adapters.estado import EstadoPedido
 from mesa_pedidos.application.puertos import ClientesPort, LLMPort, RetrieverPort
@@ -139,19 +140,31 @@ def _a_modelo[T](modelo: type[T], datos: dict) -> T:
 
 
 def ruta_por_validacion(estado: EstadoPedido) -> str:
-    return estado["validacion"]["decision"]
+    """Un pedido que cumple las reglas también espera a una persona: confirmarlo lo guarda."""
+    decision = estado["validacion"]["decision"]
+    return "humano" if decision == "confirmar" else decision
 
 
 # --- Aprobación humana -------------------------------------------------------------
 
 
+class RespuestaHumana(BaseModel):
+    """`StrictBool` solo acepta True o False: con `bool`, un "no" escrito contaba como sí."""
+
+    aprobado: StrictBool
+    comentario: str = ""
+
+
 def aprobacion_humana(estado: EstadoPedido) -> dict:
-    """Frena el grafo y espera la decisión de Gerencia Comercial (Clase 7).
+    """Frena el grafo y espera la decisión de una persona (Clase 7).
 
     `interrupt()` guarda el payload en el checkpoint y el proceso TERMINA. Cuando
     alguien retoma con `Command(resume={"aprobado": ..., "comentario": ...})`, este
     nodo se vuelve a ejecutar desde el principio y `interrupt()` devuelve ese valor.
     Por eso antes del interrupt no hay efectos secundarios.
+
+    Si la respuesta no cumple `RespuestaHumana`, sale un `ValidationError` y el pedido
+    sigue esperando.
     """
     cliente = estado["cliente"]
     validacion = estado["validacion"]
@@ -169,13 +182,13 @@ def aprobacion_humana(estado: EstadoPedido) -> dict:
             "alertas": validacion["alertas"],
             "renglones": validacion["renglones"],
             "pregunta": "¿Aprobás el pedido? Retomá con aprobado=True/False y un comentario.",
-        }
+        },
+        response_schema=RespuestaHumana,
     )
-    aprobado = bool(decision.get("aprobado"))
-    comentario = decision.get("comentario", "")
+    resumen = "aprobado" if decision.aprobado else "rechazado"
     return {
-        "decision_humana": {"aprobado": aprobado, "comentario": comentario},
-        "log": [f"aprobacion_humana: {'aprobado' if aprobado else 'rechazado'} ({comentario})"],
+        "decision_humana": decision.model_dump(),
+        "log": [f"aprobacion_humana: {resumen} ({decision.comentario or 'sin comentario'})"],
     }
 
 
@@ -194,7 +207,7 @@ def confirmar_pedido(estado: EstadoPedido) -> dict:
 def rechazar_pedido(estado: EstadoPedido) -> dict:
     humana = estado.get("decision_humana")
     if humana:
-        motivo = f"Gerencia lo rechazó: {humana['comentario'] or 'sin comentario'}"
+        motivo = f"lo rechazó una persona: {humana['comentario'] or 'sin comentario'}"
     else:
         motivo = "; ".join(estado["validacion"]["alertas"])
     return {"resultado": "rechazado", "log": [f"rechazar_pedido: {motivo}"]}

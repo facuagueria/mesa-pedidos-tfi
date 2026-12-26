@@ -2,13 +2,15 @@
 
 import sqlite3
 
+import pytest
 from armado import armar_grafo
 from falsos import LLMFalso, RetrieverFalso
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.types import Command
+from pydantic import ValidationError
 
-from mesa_pedidos.adapters.grafo import dibujar, es_error_transitorio
+from mesa_pedidos.adapters.grafo import construir_grafo, dibujar, es_error_transitorio
 from mesa_pedidos.application.modelos import (
     Cita,
     Clasificacion,
@@ -66,16 +68,38 @@ def test_un_reclamo_se_deriva_sin_pasar_por_el_pedido():
     assert "pedido" not in final
 
 
-def test_un_pedido_rutinario_se_confirma_sin_frenar():
+def test_un_pedido_rutinario_tambien_espera_a_una_persona():
     llm = LLMFalso(
         Clasificacion(intencion="pedido", motivo="pide discos"), pedido(("AB-1020", 100))
     )
     grafo = armar_grafo(llm=llm, retriever=RetrieverFalso(), checkpointer=InMemorySaver())
 
-    final = grafo.invoke(mensaje("30-71455982-2"), CONFIG)
+    frenado = grafo.invoke(mensaje("30-71455982-2"), CONFIG)
+
+    assert "resultado" not in frenado
+    assert grafo.get_state(CONFIG).interrupts[0].value["alertas"] == []
+
+    final = grafo.invoke(Command(resume={"aprobado": True}), CONFIG)
 
     assert final["resultado"] == "confirmado"
-    assert grafo.get_state(CONFIG).interrupts == ()
+
+
+@pytest.mark.parametrize("respuesta", ["si", {"aprobado": "no"}, {"comentario": "dale"}])
+def test_una_respuesta_invalida_no_aprueba_ni_traba_el_pedido(respuesta, tmp_path):
+    llm = LLMFalso(
+        Clasificacion(intencion="pedido", motivo="pide discos"), pedido(("AB-1020", 100))
+    )
+    with sqlite3.connect(tmp_path / "checkpoints.sqlite", check_same_thread=False) as conexion:
+        grafo = armar_grafo(llm, RetrieverFalso(), SqliteSaver(conexion))
+        grafo.invoke(mensaje("30-71455982-2"), CONFIG)
+
+        with pytest.raises(ValidationError):
+            grafo.invoke(Command(resume=respuesta), CONFIG)
+        assert "resultado" not in grafo.get_state(CONFIG).values
+
+        final = grafo.invoke(Command(resume={"aprobado": False, "comentario": "no va"}), CONFIG)
+
+    assert final["resultado"] == "rechazado"
 
 
 def test_un_pedido_sin_credito_frena_y_se_retoma_desde_otro_proceso(tmp_path):
@@ -101,7 +125,7 @@ def test_un_pedido_sin_credito_frena_y_se_retoma_desde_otro_proceso(tmp_path):
         final = grafo.invoke(Command(resume={"aprobado": False, "comentario": "sin cupo"}), CONFIG)
 
     assert final["resultado"] == "rechazado"
-    assert final["log"][-1] == "rechazar_pedido: Gerencia lo rechazó: sin cupo"
+    assert final["log"][-1] == "rechazar_pedido: lo rechazó una persona: sin cupo"
 
 
 def test_si_gerencia_aprueba_se_confirma():
@@ -119,6 +143,12 @@ def test_si_gerencia_aprueba_se_confirma():
 def test_solo_se_reintentan_los_errores_pasajeros():
     assert es_error_transitorio(Exception("429 RESOURCE_EXHAUSTED: quota exceeded"))
     assert not es_error_transitorio(Exception("400 INVALID_ARGUMENT: schema"))
+
+
+def test_solo_se_confirma_despues_de_la_aprobacion_humana():
+    aristas = construir_grafo(*[object()] * 4).get_graph().edges
+
+    assert {a.source for a in aristas if a.target == "confirmar_pedido"} == {"aprobacion_humana"}
 
 
 def test_el_grafo_se_puede_dibujar_sin_llm_ni_indice():

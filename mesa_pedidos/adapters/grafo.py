@@ -103,7 +103,6 @@ def construir_grafo(
         "validar_pedido",
         nodos.ruta_por_validacion,
         {
-            "confirmar": "confirmar_pedido",
             "humano": "aprobacion_humana",
             "rechazar": "rechazar_pedido",
             "derivar": "derivar_humano",

@@ -2,6 +2,12 @@
 
 from typing import Protocol
 
+from mesa_pedidos.application.modelos import (
+    Clasificacion,
+    Fragmento,
+    PedidoSolicitado,
+    RespuestaConsulta,
+)
 from mesa_pedidos.domain.modelos import Cliente, Producto
 
 
@@ -16,4 +22,22 @@ class CatalogoPort(Protocol):
 class ClientesPort(Protocol):
     def buscar(self, cuit: str) -> Cliente | None:
         """Recibe el CUIT solo con dígitos."""
+        ...
+
+
+class RetrieverPort(Protocol):
+    def buscar(self, pregunta: str) -> list[Fragmento]:
+        """Los fragmentos de las políticas más relevantes, del mejor al peor."""
+        ...
+
+
+class LLMPort(Protocol):
+    def clasificar(self, texto: str) -> Clasificacion: ...
+
+    def extraer_pedido(self, texto: str) -> PedidoSolicitado: ...
+
+    def responder(
+        self, pregunta: str, fragmentos: list[Fragmento], datos_cliente: str, fecha: str
+    ) -> RespuestaConsulta:
+        """Responde solo con los fragmentos, y avisa si no alcanzan."""
         ...

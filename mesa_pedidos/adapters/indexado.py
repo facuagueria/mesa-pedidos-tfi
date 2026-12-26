@@ -3,7 +3,7 @@
 Fase 1 del RAG: PDF → páginas → chunks → embeddings → índice FAISS en disco.
 Se corre una sola vez (o cuando cambian los PDF o el modelo de embeddings):
 
-    uv run python -m mesa_pedidos.indexado
+    uv run python -m mesa_pedidos.adapters.indexado
 
 Cada chunk guarda en su metadata el `documento` y la `pagina` de donde salió,
 que es lo que después permite citar la fuente en la respuesta.

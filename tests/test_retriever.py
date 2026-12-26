@@ -3,8 +3,15 @@
 from langchain_core.documents import Document
 from langchain_core.retrievers import BaseRetriever
 
-from mesa_pedidos.indexado import cargar_paginas, partir_en_chunks
-from mesa_pedidos.retriever import RetrieverHibrido, crear_bm25, fusionar_rrf, tokenizar
+from mesa_pedidos.adapters.indexado import cargar_paginas, partir_en_chunks
+from mesa_pedidos.adapters.retriever import (
+    LangChainRetriever,
+    RetrieverHibrido,
+    crear_bm25,
+    fusionar_rrf,
+    tokenizar,
+)
+from mesa_pedidos.application.modelos import Fragmento
 
 
 def doc(texto, pagina=1):
@@ -44,3 +51,9 @@ def test_el_hibrido_mezcla_las_dos_busquedas_y_corta_en_la_cantidad():
     resultado = RetrieverHibrido(denso=denso, bm25=bm25, cantidad=2).invoke("pregunta")
 
     assert [d.page_content for d in resultado] == ["a", "c"]
+
+
+def test_el_adaptador_devuelve_fragmentos_con_su_pagina_y_en_orden():
+    retriever = LangChainRetriever(RetrieverFijo(documentos=[doc("a", 3), doc("b", 1)]))
+
+    assert retriever.buscar("pregunta") == [Fragmento("a", "x.pdf", 3), Fragmento("b", "x.pdf", 1)]

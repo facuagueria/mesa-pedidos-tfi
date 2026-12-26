@@ -12,8 +12,6 @@ Para ver el dibujo:
 import sqlite3
 from functools import partial
 
-from langchain_core.language_models import BaseChatModel
-from langchain_core.retrievers import BaseRetriever
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, StateGraph
@@ -22,10 +20,16 @@ from langgraph.types import RetryPolicy
 
 from mesa_pedidos import config, nodos
 from mesa_pedidos.adapters.datos_csv import CatalogoCsv, ClientesCsv
+from mesa_pedidos.adapters.llm import crear_llm
+from mesa_pedidos.adapters.retriever import crear_retriever
 from mesa_pedidos.adapters.tools import crear_consultar_producto, crear_verificar_credito
-from mesa_pedidos.application.puertos import CatalogoPort, ClientesPort
+from mesa_pedidos.application.puertos import (
+    CatalogoPort,
+    ClientesPort,
+    LLMPort,
+    RetrieverPort,
+)
 from mesa_pedidos.estado import EstadoPedido
-from mesa_pedidos.rag import crear_llm, crear_retriever
 
 # Los nodos que llaman al LLM reintentan solo ante errores pasajeros: cuota agotada
 # del free tier (429), servicio no disponible (503) o timeout. Un error de otro tipo
@@ -52,8 +56,8 @@ def abrir_checkpointer() -> SqliteSaver:
 
 
 def construir_grafo(
-    llm: BaseChatModel | None = None,
-    retriever: BaseRetriever | None = None,
+    llm: LLMPort | None = None,
+    retriever: RetrieverPort | None = None,
     checkpointer: BaseCheckpointSaver | None = None,
     catalogo: CatalogoPort | None = None,
     clientes: ClientesPort | None = None,
@@ -125,12 +129,11 @@ def construir_grafo(
     return grafo.compile(checkpointer=checkpointer)
 
 
-if __name__ == "__main__":
-    from langchain_core.embeddings import DeterministicFakeEmbedding
-    from langchain_core.language_models import FakeListChatModel
-    from langchain_core.vectorstores import InMemoryVectorStore
+def dibujar() -> str:
+    """El grafo en Mermaid. No ejecuta ningún nodo, así que no necesita LLM ni índice."""
+    sin_uso = object()
+    return construir_grafo(llm=sin_uso, retriever=sin_uso).get_graph().draw_mermaid()
 
-    # Para dibujarlo no hace falta ni el LLM ni el índice de verdad
-    retriever_falso = InMemoryVectorStore(DeterministicFakeEmbedding(size=8)).as_retriever()
-    grafo = construir_grafo(llm=FakeListChatModel(responses=[""]), retriever=retriever_falso)
-    print(grafo.get_graph().draw_mermaid())
+
+if __name__ == "__main__":
+    print(dibujar())

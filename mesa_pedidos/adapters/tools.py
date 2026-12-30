@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from mesa_pedidos.application import consultas
 from mesa_pedidos.application.puertos import CatalogoPort, ClientesPort, PedidosPort
 from mesa_pedidos.application.registro import registrar_pedido as registrar
-from mesa_pedidos.domain.modelos import FormaPago, PedidoConfirmado, Renglon
+from mesa_pedidos.domain.modelos import PATRON_CUIT, FormaPago, PedidoConfirmado, Renglon
 
 
 class ConsultarProductoArgs(BaseModel):
@@ -46,9 +46,7 @@ class RegistrarPedidoArgs(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     mensaje_id: str = Field(min_length=1, description="Id del mensaje que originó el pedido")
-    cuit: str = Field(
-        pattern=r"^\d{2}-?\d{8}-?\d$", description="CUIT del cliente, con o sin guiones"
-    )
+    cuit: str = Field(pattern=PATRON_CUIT, description="CUIT del cliente, con o sin guiones")
     forma_pago: FormaPago
     renglones: list[RenglonArgs] = Field(min_length=1)
     comentario: str = Field(default="", description="Lo que escribió quien aprobó el pedido")

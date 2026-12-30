@@ -4,6 +4,8 @@ from typing import Literal
 FormaPago = Literal["cuenta_corriente", "anticipado", "no_indica"]
 Decision = Literal["rechazar", "derivar", "humano", "confirmar"]
 
+PATRON_CUIT = r"^\d{2}-?\d{8}-?\d$"
+
 
 def normalizar_cuit(cuit: str) -> str:
     """'30-71455982-2' y '30714559822' son el mismo CUIT: nos quedamos con los dígitos."""

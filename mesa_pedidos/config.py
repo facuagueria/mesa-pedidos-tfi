@@ -12,8 +12,9 @@ from dotenv import load_dotenv
 from langchain_community.vectorstores import FAISS
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph.state import CompiledStateGraph
+from mcp.server import MCPServer
 
-from mesa_pedidos.adapters import grafo, indexado, llm, retriever
+from mesa_pedidos.adapters import grafo, indexado, llm, retriever, servidor_mcp
 from mesa_pedidos.adapters.datos_csv import CatalogoCsv, ClientesCsv
 from mesa_pedidos.adapters.pedidos_sqlite import PedidosSqlite
 from mesa_pedidos.application.puertos import LLMPort, RetrieverPort
@@ -77,3 +78,8 @@ def crear_grafo(checkpointer: BaseCheckpointSaver) -> CompiledStateGraph:
         pedidos=PedidosSqlite(PEDIDOS_DB),
         checkpointer=checkpointer,
     )
+
+
+def crear_servidor_mcp() -> MCPServer:
+    """Conecta solo los datos de consulta: el servidor no recibe dónde se guardan los pedidos."""
+    return servidor_mcp.crear_servidor(CatalogoCsv(CATALOGO_CSV), ClientesCsv(CLIENTES_CSV))

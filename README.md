@@ -60,6 +60,7 @@ mesa_pedidos/
 │   ├── retriever.py   BM25 + denso fusionados con Reciprocal Rank Fusion
 │   ├── llm.py         prompts, esquemas de salida y Gemini
 │   ├── tools.py       las tres herramientas, con la entrada validada
+│   ├── servidor_mcp.py  las dos consultas para otros programas
 │   ├── estado.py      EstadoPedido (TypedDict + reducer)
 │   ├── nodos.py       los 9 nodos y los 3 routers
 │   └── grafo.py       el cableado del grafo, RetryPolicy y SqliteSaver
@@ -68,6 +69,7 @@ indexar.py        indexa los PDF de políticas
 correr.py         procesa un mensaje y maneja la aprobación
 preguntar.py      responde una pregunta suelta con el RAG, sin pasar por el grafo
 evaluar.py        corre los 20 casos contra el golden set
+servidor_mcp.py   levanta el servidor MCP
 datos/            PDFs, CSVs, bandeja y golden set de la cátedra
 artefactos/       índice FAISS, checkpoints y pedidos (no se versionan)
 ```
@@ -81,6 +83,33 @@ artefactos/       índice FAISS, checkpoints y pedidos (no se versionan)
 | `registrar_pedido` | **Escribe.** Guarda un pedido aprobado | `mensaje_id`, `cuit`, `forma_pago`, `renglones`, `comentario` | Totales y `nuevo` | Si el mensaje ya tenía un pedido, `nuevo: false` y no lo cambia. Rechaza pedidos sin renglones, cantidades menores a 1, CUIT mal formados y campos de más |
 
 Pydantic valida las entradas. `registrar_pedido` solo se ejecuta después de `aprobacion_humana` ([ADR 0003](docs/decisiones/0003-registrar-pedidos-con-aprobacion.md)).
+
+## Servidor MCP
+
+Otro programa puede usar `consultar_producto` y `verificar_credito` por [MCP](https://modelcontextprotocol.io) sin conocer este código. `registrar_pedido` no se expone, porque la aprobación humana la garantiza el grafo ([ADR 0004](docs/decisiones/0004-exponer-solo-consultas-por-mcp.md)).
+
+El servidor usa los CSV de `datos/` y no necesita clave ni índice. El cliente lo abre como un proceso local y se comunican por `stdio`. En los clientes que se configuran con `mcpServers`, agregá esto con la ruta absoluta del repositorio:
+
+```json
+{
+  "mcpServers": {
+    "mesa-pedidos": {
+      "command": "uv",
+      "args": ["run", "--directory", "/ruta/a/mesa-pedidos-tfi", "python", "servidor_mcp.py"]
+    }
+  }
+}
+```
+
+Si el cliente no encuentra `uv`, poné también su ruta absoluta en `command`.
+
+Las dos consultas son las de la tabla, con dos diferencias: `monto_neto` es obligatorio y un CUIT mal formado se rechaza. Para ver solo el estado de la cuenta, mandá `monto_neto` en 0.
+
+Para probarlo sin configurar un cliente, este test abre el servidor como lo haría otro programa y consulta un producto:
+
+```bash
+uv run pytest -q tests/test_servidor_mcp_stdio.py
+```
 
 ## El grafo
 
@@ -107,4 +136,4 @@ Se genera con `uv run python -m mesa_pedidos.adapters.grafo`.
 
 ## Stack
 
-Python 3.12 · uv · LangChain y LangGraph 1.x · Gemini (`gemini-3.5-flash-lite` y `gemini-embedding-001`) · FAISS · BM25 (`rank-bm25`) · SQLite · pytest · ruff · pre-commit.
+Python 3.12 · uv · LangChain y LangGraph 1.x · Gemini (`gemini-3.5-flash-lite` y `gemini-embedding-001`) · FAISS · BM25 (`rank-bm25`) · SQLite · MCP (`mcp` 2.x) · pytest · ruff · pre-commit.

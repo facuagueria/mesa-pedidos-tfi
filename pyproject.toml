@@ -18,6 +18,9 @@ dependencies = [
     "rank-bm25>=0.2.2",
     # Servidor MCP: las consultas para otros programas
     "mcp>=2.4",
+    # API HTTP y el servidor que la corre
+    "fastapi>=0.170",
+    "uvicorn>=0.58",
     # Validación y configuración
     "pydantic>=2.9",
     "python-dotenv>=1.0",

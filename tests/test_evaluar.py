@@ -2,7 +2,9 @@
 
 import pytest
 
-from evaluar import comparar, resumir
+from evaluar import comparar, main, resumir
+from mesa_pedidos import config
+from mesa_pedidos.adapters.diferidos import FaltaClave
 
 
 def obtenido(**cambios):
@@ -69,3 +71,15 @@ def test_los_casos_con_error_no_cuentan_en_las_metricas():
     assert metricas["casos_evaluados"] == 1
     assert metricas["casos_con_error"] == 1
     assert metricas["ruta_correcta"] == 1
+
+
+def test_sin_clave_se_corta_y_no_pisa_la_evaluacion_anterior(tmp_path, monkeypatch, sin_clave):
+    salida = tmp_path / "evaluacion.json"
+    salida.write_text("anterior", "utf-8")
+    monkeypatch.setattr(config, "PEDIDOS_DB", tmp_path / "pedidos.sqlite")
+    monkeypatch.setattr("sys.argv", ["evaluar.py", "--de-nuevo", "--salida", str(salida)])
+
+    with pytest.raises(FaltaClave):
+        main()
+
+    assert salida.read_text("utf-8") == "anterior"

@@ -6,7 +6,52 @@ Un grafo de LangGraph que procesa la bandeja de entrada de una distribuidora may
 
 El informe de dos carillas está en [INFORME.md](INFORME.md) y los resultados de la medición en [evaluacion.json](evaluacion.json) (híbrida) y [evaluacion_densa.json](evaluacion_densa.json).
 
-## Cómo correrlo
+## Levantar la API con Docker
+
+Requisito: Docker con Compose 2.24 o posterior. No hace falta una clave para arrancar.
+
+```bash
+docker-compose up
+```
+
+La API queda en `http://127.0.0.1:8000`, y en `/docs` se pueden probar las rutas desde el navegador. Si el puerto está ocupado, elegí otro con `PUERTO=8001 docker-compose up`.
+
+| Ruta | Qué hace |
+|---|---|
+| `GET /health` | Dice si la API responde y si tiene clave |
+| `POST /mensajes` | Procesa un mensaje. Un pedido aceptable queda en `esperando_aprobacion` |
+| `GET /mensajes/{id}` | Muestra el estado del mensaje y lo que hay que aprobar |
+| `POST /mensajes/{id}/decision` | Aprueba o rechaza un pedido en espera |
+| `GET /pedidos/{id}` | Muestra un pedido guardado |
+
+Para procesar mensajes nuevos, copiá `.env.example` como `.env`, completá `GOOGLE_API_KEY` y volvé a correr `docker-compose up`. Sin clave, un mensaje nuevo recibe un `503` y se retoma cuando lo reenviás con la clave puesta.
+
+Con la clave puesta, este ejemplo envía un pedido, lo aprueba y lo busca:
+
+```bash
+curl -X POST http://127.0.0.1:8000/mensajes -H "Content-Type: application/json" \
+  -d '{"id": "DEMO-1", "cuit": "30-71455982-2", "texto": "Mandame 100 discos AB-1020 a cuenta corriente"}'
+curl http://127.0.0.1:8000/mensajes/DEMO-1
+curl -X POST http://127.0.0.1:8000/mensajes/DEMO-1/decision -H "Content-Type: application/json" \
+  -d '{"aprobado": true, "comentario": "cliente habitual"}'
+curl http://127.0.0.1:8000/pedidos/DEMO-1
+```
+
+El pedido pasa de `esperando_aprobacion` a `confirmado`, y la última respuesta trae sus renglones y un total de $346.060. También se puede enviar cualquier línea de `datos/bandeja.jsonl` tal como está.
+
+Los pedidos se guardan en un volumen de Docker y sobreviven a `docker-compose down`. **`docker-compose down -v` los borra.** La primera consulta sobre las políticas crea el índice, así que tarda más que las siguientes.
+
+La API no tiene login, por eso solo se puede usar desde la misma máquina. El [ADR 0005](docs/decisiones/0005-exponer-el-grafo-por-http.md) explica esta y las demás decisiones.
+
+Para comprobar todo el recorrido sin clave, con contenedores reales y un LLM falso:
+
+```bash
+uv run python tests/probar_docker.py
+```
+
+## Correrlo desde la terminal
+
+Este modo no usa Docker y guarda los pedidos en `artefactos/`, separados de los del contenedor.
 
 Requisitos: [uv](https://docs.astral.sh/uv/) y una clave gratuita de [Google AI Studio](https://aistudio.google.com/apikey).
 
@@ -47,6 +92,8 @@ uv run pytest -q
 uv run ruff check . && uv run ruff format --check .
 ```
 
+Para levantar la API sin Docker: `uv run uvicorn mesa_pedidos.config:crear_api --factory`.
+
 ## Estructura
 
 ```
@@ -61,6 +108,8 @@ mesa_pedidos/
 │   ├── llm.py         prompts, esquemas de salida y Gemini
 │   ├── tools.py       las tres herramientas, con la entrada validada
 │   ├── servidor_mcp.py  las dos consultas para otros programas
+│   ├── api.py         las rutas HTTP sobre el grafo
+│   ├── diferidos.py   el LLM y el retriever, creados recién al usarlos
 │   ├── estado.py      EstadoPedido (TypedDict + reducer)
 │   ├── nodos.py       los 9 nodos y los 3 routers
 │   └── grafo.py       el cableado del grafo, RetryPolicy y SqliteSaver
@@ -70,6 +119,7 @@ correr.py         procesa un mensaje y maneja la aprobación
 preguntar.py      responde una pregunta suelta con el RAG, sin pasar por el grafo
 evaluar.py        corre los 20 casos contra el golden set
 servidor_mcp.py   levanta el servidor MCP
+Dockerfile, docker-compose.yml   la API en un contenedor, con sus datos en un volumen
 datos/            PDFs, CSVs, bandeja y golden set de la cátedra
 artefactos/       índice FAISS, checkpoints y pedidos (no se versionan)
 ```
@@ -136,4 +186,4 @@ Se genera con `uv run python -m mesa_pedidos.adapters.grafo`.
 
 ## Stack
 
-Python 3.12 · uv · LangChain y LangGraph 1.x · Gemini (`gemini-3.5-flash-lite` y `gemini-embedding-001`) · FAISS · BM25 (`rank-bm25`) · SQLite · MCP (`mcp` 2.x) · pytest · ruff · pre-commit.
+Python 3.12 · uv · LangChain y LangGraph 1.x · Gemini (`gemini-3.5-flash-lite` y `gemini-embedding-001`) · FAISS · BM25 (`rank-bm25`) · SQLite · MCP (`mcp` 2.x) · FastAPI · Docker · pytest · ruff · pre-commit.

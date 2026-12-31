@@ -12,7 +12,7 @@ from dataclasses import asdict, fields
 
 from langchain_core.tools import BaseTool
 from langgraph.types import interrupt
-from pydantic import BaseModel, StrictBool
+from pydantic import BaseModel, ConfigDict, StrictBool
 
 from mesa_pedidos.adapters.estado import EstadoPedido
 from mesa_pedidos.application.puertos import ClientesPort, LLMPort, RetrieverPort
@@ -150,6 +150,8 @@ def ruta_por_validacion(estado: EstadoPedido) -> str:
 
 class RespuestaHumana(BaseModel):
     """`StrictBool` solo acepta True o False: con `bool`, un "no" escrito contaba como sí."""
+
+    model_config = ConfigDict(extra="forbid")
 
     aprobado: StrictBool
     comentario: str = ""

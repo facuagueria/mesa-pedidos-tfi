@@ -5,18 +5,33 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 from armado import armar_grafo
 from falsos import LLMFalso, RetrieverFalso
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from langgraph.checkpoint.sqlite import SqliteSaver
 from test_grafo import pedido
 from test_pedidos_sqlite import contar_filas
+from test_registrar_pedido import SeCortaDespuesDeGuardar
 
 from mesa_pedidos import config
 from mesa_pedidos.adapters import grafo
 from mesa_pedidos.adapters.api import crear_app
+from mesa_pedidos.adapters.diferidos import LLMDiferido
 from mesa_pedidos.adapters.pedidos_sqlite import PedidosSqlite
 from mesa_pedidos.application.modelos import Cita, Clasificacion, RespuestaConsulta
 
 MENSAJE = {"id": "MSG-1", "cuit": "30-71455982-2", "texto": "Mandame 100 discos AB-1020"}
 PEDIDO = (Clasificacion(intencion="pedido", motivo=""), pedido(("AB-1020", 100)))
+CONSULTA = (
+    Clasificacion(intencion="consulta", motivo=""),
+    RespuestaConsulta(
+        razonamiento="borrador",
+        respuesta="$175.000",
+        citas=[Cita(documento="logistica.pdf", pagina=1)],
+        contexto_suficiente=True,
+    ),
+)
+APROBAR = {"aprobado": True, "comentario": "dale"}
+RECHAZAR = {"aprobado": False, "comentario": "sin cupo"}
 
 
 class LLMQueCuenta(LLMFalso):
@@ -35,13 +50,21 @@ class LLMSinCuota:
         raise RuntimeError("429 RESOURCE_EXHAUSTED: detalle interno del proveedor")
 
 
-def abrir_api(llm):
+def abrir_api(llm, envolver=lambda pedidos: pedidos):
     """Una API nueva sobre los mismos archivos, como si se reiniciara el servidor."""
-    checkpointer = config.abrir_checkpointer()
     pedidos = PedidosSqlite(config.PEDIDOS_DB)
-    return TestClient(
-        crear_app(armar_grafo(llm, RetrieverFalso(), checkpointer, pedidos), clave_configurada=True)
-    )
+    grafo = armar_grafo(llm, RetrieverFalso(), config.abrir_checkpointer(), envolver(pedidos))
+    return TestClient(crear_app(grafo, pedidos.buscar, clave_configurada=True))
+
+
+def api_con_pedido_en_espera(**opciones):
+    api = abrir_api(LLMFalso(*PEDIDO), **opciones)
+    assert api.post("/mensajes", json=MENSAJE).json()["estado"] == "esperando_aprobacion"
+    return api
+
+
+def decidir(api, decision):
+    return api.post("/mensajes/MSG-1/decision", json=decision)
 
 
 def test_health_responde_sin_clave(sin_clave, artefactos):
@@ -74,17 +97,7 @@ def test_un_pedido_queda_esperando_sin_guardarse(artefactos):
 
 
 def test_una_consulta_devuelve_la_respuesta_sin_el_razonamiento(artefactos):
-    llm = LLMFalso(
-        Clasificacion(intencion="consulta", motivo=""),
-        RespuestaConsulta(
-            razonamiento="borrador",
-            respuesta="$175.000",
-            citas=[Cita(documento="logistica.pdf", pagina=1)],
-            contexto_suficiente=True,
-        ),
-    )
-
-    cuerpo = abrir_api(llm).post("/mensajes", json=MENSAJE).json()
+    cuerpo = abrir_api(LLMFalso(*CONSULTA)).post("/mensajes", json=MENSAJE).json()
 
     assert cuerpo["estado"] == "respondido"
     assert cuerpo["aprobacion"] is None
@@ -184,3 +197,163 @@ def test_una_linea_de_la_bandeja_se_acepta_tal_cual(artefactos):
 
     assert respuesta.status_code == 200
     assert (respuesta.json()["id"], respuesta.json()["estado"]) == ("MSG-001", "derivado")
+
+
+def test_aprobar_guarda_el_pedido_que_vio_la_persona(artefactos):
+    api = api_con_pedido_en_espera()
+    visto = api.get("/mensajes/MSG-1").json()["aprobacion"]
+    assert contar_filas(config.PEDIDOS_DB) == 0
+
+    respuesta = decidir(api, APROBAR)
+
+    assert (respuesta.status_code, respuesta.json()["estado"]) == (200, "confirmado")
+    assert contar_filas(config.PEDIDOS_DB) == 1
+    guardado = api.get("/pedidos/MSG-1")
+    assert guardado.status_code == 200
+    assert guardado.json() == {
+        "mensaje_id": "MSG-1",
+        "cuit": "30-71455982-2",
+        "forma_pago": "cuenta_corriente",
+        "renglones": visto["renglones"],
+        "comentario": "dale",
+        "neto": 286_000,
+        "iva": 60_060,
+        "total": 346_060,
+    }
+    assert visto["total"] == 346_060
+
+
+def test_rechazar_no_guarda_nada(artefactos):
+    api = api_con_pedido_en_espera()
+
+    respuesta = decidir(api, RECHAZAR)
+
+    assert (respuesta.status_code, respuesta.json()["estado"]) == (200, "rechazado")
+    assert contar_filas(config.PEDIDOS_DB) == 0
+    assert api.get("/pedidos/MSG-1").status_code == 404
+
+
+@pytest.mark.parametrize(
+    "decision",
+    [{"aprobado": "no"}, {"comentario": "dale"}, {"aprobado": True, "comentarios": "dale"}],
+    ids=["aprobado_no_es_booleano", "falta_aprobado", "campo_desconocido"],
+)
+def test_una_decision_invalida_se_rechaza_y_el_pedido_sigue_esperando(decision, artefactos):
+    api = api_con_pedido_en_espera()
+
+    assert decidir(api, decision).status_code == 422
+
+    assert contar_filas(config.PEDIDOS_DB) == 0
+    assert api.get("/mensajes/MSG-1").json()["estado"] == "esperando_aprobacion"
+
+
+def test_decidir_sobre_un_mensaje_que_no_existe_da_404(artefactos):
+    assert decidir(abrir_api(LLMFalso()), APROBAR).status_code == 404
+
+
+@pytest.mark.parametrize(
+    ("llm", "cambio", "estado"),
+    [
+        (LLMFalso(*CONSULTA), {}, "respondido"),
+        (LLMFalso(Clasificacion(intencion="derivar", motivo="")), {}, "derivado"),
+        (LLMFalso(*PEDIDO), {"cuit": "30-71788450-3"}, "rechazado"),
+        (LLMDiferido(config.crear_llm), {}, "incompleto"),
+    ],
+    ids=["consulta", "derivado", "rechazado_por_las_reglas", "incompleto"],
+)
+def test_no_se_puede_aprobar_lo_que_no_espera(llm, cambio, estado, sin_clave, artefactos):
+    api = abrir_api(llm)
+    api.post("/mensajes", json=MENSAJE | cambio)
+
+    respuesta = decidir(api, APROBAR)
+
+    assert respuesta.status_code == 409
+    assert estado in respuesta.json()["detail"]
+    assert api.get("/mensajes/MSG-1").json()["estado"] == estado
+    assert contar_filas(config.PEDIDOS_DB) == 0
+
+
+def test_aprobar_dos_veces_deja_un_pedido_con_el_primer_comentario(artefactos):
+    api = api_con_pedido_en_espera()
+    primera = decidir(api, APROBAR)
+
+    segunda = decidir(api, APROBAR | {"comentario": "otra vez"})
+
+    assert (segunda.status_code, segunda.json()) == (200, primera.json())
+    assert contar_filas(config.PEDIDOS_DB) == 1
+    assert api.get("/pedidos/MSG-1").json()["comentario"] == "dale"
+
+
+@pytest.mark.parametrize(
+    ("primera", "segunda", "vigente", "filas"),
+    [(APROBAR, RECHAZAR, "aprobado", 1), (RECHAZAR, APROBAR, "rechazado", 0)],
+    ids=["aprobar_y_rechazar", "rechazar_y_aprobar"],
+)
+def test_la_decision_contraria_se_rechaza(primera, segunda, vigente, filas, artefactos):
+    api = api_con_pedido_en_espera()
+    decidido = decidir(api, primera).json()
+
+    respuesta = decidir(api, segunda)
+
+    assert respuesta.status_code == 409
+    assert vigente in respuesta.json()["detail"]
+    assert api.get("/mensajes/MSG-1").json() == decidido
+    assert contar_filas(config.PEDIDOS_DB) == filas
+
+
+def test_aprobar_y_rechazar_a_la_vez_deja_una_sola_decision(artefactos, monkeypatch):
+    api = api_con_pedido_en_espera()
+    leer = SqliteSaver.get_tuple
+
+    def leer_lento(self, configuracion):
+        """Tarda después de leer, así sin candado las dos decisiones verían el pedido en espera."""
+        leido = leer(self, configuracion)
+        time.sleep(0.2)
+        return leido
+
+    monkeypatch.setattr(SqliteSaver, "get_tuple", leer_lento)
+
+    with ThreadPoolExecutor(max_workers=2) as hilos:
+        aprobar, rechazar = hilos.map(lambda d: decidir(api, d), [APROBAR, RECHAZAR])
+
+    assert sorted([aprobar.status_code, rechazar.status_code]) == [200, 409]
+    gano_aprobar = aprobar.status_code == 200
+    assert contar_filas(config.PEDIDOS_DB) == (1 if gano_aprobar else 0)
+    estado = api.get("/mensajes/MSG-1").json()["estado"]
+    assert estado == ("confirmado" if gano_aprobar else "rechazado")
+
+
+def test_un_pedido_en_espera_se_aprueba_sin_clave_despues_de_reiniciar(sin_clave, artefactos):
+    en_espera = api_con_pedido_en_espera().get("/mensajes/MSG-1").json()
+
+    reiniciada = TestClient(config.crear_api())
+
+    assert reiniciada.get("/mensajes/MSG-1").json() == en_espera
+    assert decidir(reiniciada, APROBAR).json()["estado"] == "confirmado"
+    assert reiniciada.get("/pedidos/MSG-1").json()["total"] == 346_060
+
+
+def test_si_se_corta_al_guardar_repetir_la_decision_termina_sin_duplicar(artefactos):
+    api = api_con_pedido_en_espera(envolver=SeCortaDespuesDeGuardar)
+    with pytest.raises(ConnectionError):
+        decidir(api, APROBAR)
+    assert api.get("/mensajes/MSG-1").json()["estado"] == "incompleto"
+
+    reiniciada = abrir_api(LLMFalso())
+
+    assert decidir(reiniciada, RECHAZAR).status_code == 409
+    assert decidir(reiniciada, APROBAR).json()["estado"] == "confirmado"
+    assert contar_filas(config.PEDIDOS_DB) == 1
+
+
+def test_la_api_solo_tiene_las_rutas_esperadas(artefactos):
+    def rutas(app):
+        return {(metodo, ruta.path) for ruta in app.routes for metodo in ruta.methods}
+
+    assert rutas(config.crear_api()) - rutas(FastAPI()) == {
+        ("GET", "/health"),
+        ("POST", "/mensajes"),
+        ("GET", "/mensajes/{mensaje_id}"),
+        ("POST", "/mensajes/{mensaje_id}/decision"),
+        ("GET", "/pedidos/{mensaje_id}"),
+    }

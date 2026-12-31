@@ -94,7 +94,7 @@ def crear_grafo(checkpointer: BaseCheckpointSaver) -> CompiledStateGraph:
 
 
 def crear_api() -> FastAPI:
-    return api.crear_app(clave_configurada=hay_clave())
+    return api.crear_app(crear_grafo(abrir_checkpointer()), clave_configurada=hay_clave())
 
 
 def crear_servidor_mcp() -> MCPServer:

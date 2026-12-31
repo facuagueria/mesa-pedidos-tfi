@@ -12,12 +12,6 @@ from mesa_pedidos.adapters.pedidos_sqlite import PedidosSqlite
 from mesa_pedidos.application.modelos import Clasificacion
 
 
-@pytest.fixture
-def artefactos(tmp_path, monkeypatch):
-    monkeypatch.setattr(config, "DIR_INDICE", tmp_path / "indice")
-    monkeypatch.setattr(config, "PEDIDOS_DB", tmp_path / "pedidos.sqlite")
-
-
 def test_existen_los_datos_de_entrada():
     for ruta in (
         config.CATALOGO_CSV,

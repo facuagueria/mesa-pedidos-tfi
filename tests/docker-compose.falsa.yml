@@ -1,0 +1,13 @@
+# Se suma a docker-compose.yml, así que las rutas parten de la raíz del repo.
+services:
+  api:
+    command:
+      - uvicorn
+      - api_falsa:crear_api
+      - --factory
+      - --app-dir=/app/tests
+      - --host=0.0.0.0
+      - --port=8000
+      - --workers=1
+    volumes:
+      - ./tests:/app/tests:ro

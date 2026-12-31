@@ -1,0 +1,9 @@
+# Entra solo lo que copia el Dockerfile: un archivo nuevo, como un .env, queda afuera.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!indexar.py
+!mesa_pedidos/
+!datos/
+**/__pycache__/

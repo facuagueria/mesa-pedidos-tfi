@@ -1,18 +1,20 @@
 """La API HTTP del sistema."""
 
+from collections.abc import Callable
 from datetime import date
 from threading import Lock
 from typing import Annotated, Literal
 
 from fastapi import FastAPI, HTTPException
 from langgraph.graph.state import CompiledStateGraph
-from langgraph.types import StateSnapshot
+from langgraph.types import Command, StateSnapshot
 from pydantic import BaseModel, ConfigDict, Field
 
 from mesa_pedidos.adapters.diferidos import FaltaClave
 from mesa_pedidos.adapters.grafo import es_error_transitorio
+from mesa_pedidos.adapters.nodos import RespuestaHumana
 from mesa_pedidos.application.modelos import Cita
-from mesa_pedidos.domain.modelos import PATRON_CUIT
+from mesa_pedidos.domain.modelos import PATRON_CUIT, FormaPago, PedidoConfirmado, Renglon
 
 
 class Mensaje(BaseModel):
@@ -46,6 +48,21 @@ class EstadoMensaje(BaseModel):
     log: list[str]
 
 
+class PedidoGuardado(BaseModel):
+    """Incluye los totales, que en `PedidoConfirmado` son propiedades y no campos."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    mensaje_id: str
+    cuit: str
+    forma_pago: FormaPago
+    renglones: list[Renglon]
+    comentario: str
+    neto: float
+    iva: float
+    total: float
+
+
 def describir(foto: StateSnapshot) -> EstadoMensaje:
     valores = foto.values
     if foto.interrupts:
@@ -61,7 +78,12 @@ def describir(foto: StateSnapshot) -> EstadoMensaje:
     )
 
 
-def crear_app(grafo: CompiledStateGraph, clave_configurada: bool) -> FastAPI:
+def crear_app(
+    grafo: CompiledStateGraph,
+    buscar_pedido: Callable[[str], PedidoConfirmado | None],
+    clave_configurada: bool,
+) -> FastAPI:
+    """Recibe solo la lectura de los pedidos: para guardar uno hay que pasar por el grafo."""
     app = FastAPI(title="mesa-pedidos")
     candados: dict[str, Lock] = {}
 
@@ -91,6 +113,36 @@ def crear_app(grafo: CompiledStateGraph, clave_configurada: bool) -> FastAPI:
         if not foto.values:
             raise HTTPException(404, f"No existe el mensaje {mensaje_id}.")
         return describir(foto)
+
+    @app.post("/mensajes/{mensaje_id}/decision")
+    def decidir(mensaje_id: str, decision: RespuestaHumana) -> EstadoMensaje:
+        """Aprueba o rechaza un pedido en espera. Repetir la decisión termina lo que falte."""
+        configuracion = _configuracion(mensaje_id)
+        with candados.setdefault(mensaje_id, Lock()):
+            foto = grafo.get_state(configuracion)
+            if not foto.values:
+                raise HTTPException(404, f"No existe el mensaje {mensaje_id}.")
+            estado = describir(foto).estado
+            tomada = foto.values.get("decision_humana")
+            if estado == "esperando_aprobacion":
+                grafo.invoke(Command(resume=decision.model_dump()), configuracion)
+            elif tomada is None:
+                raise HTTPException(
+                    409, f"El mensaje {mensaje_id} no espera aprobación: su estado es {estado}."
+                )
+            elif tomada["aprobado"] != decision.aprobado:
+                vigente = "aprobado" if tomada["aprobado"] else "rechazado"
+                raise HTTPException(409, f"El pedido {mensaje_id} ya fue {vigente}.")
+            elif estado == "incompleto":
+                grafo.invoke(None, configuracion)
+            return describir(grafo.get_state(configuracion))
+
+    @app.get("/pedidos/{mensaje_id}")
+    def ver_pedido(mensaje_id: str) -> PedidoGuardado:
+        pedido = buscar_pedido(mensaje_id)
+        if pedido is None:
+            raise HTTPException(404, f"No hay un pedido guardado del mensaje {mensaje_id}.")
+        return PedidoGuardado.model_validate(pedido)
 
     return app
 

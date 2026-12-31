@@ -9,13 +9,15 @@ import os
 from pathlib import Path
 
 from dotenv import load_dotenv
+from fastapi import FastAPI
 from langchain_community.vectorstores import FAISS
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph.state import CompiledStateGraph
 from mcp.server import MCPServer
 
-from mesa_pedidos.adapters import grafo, indexado, llm, retriever, servidor_mcp
+from mesa_pedidos.adapters import api, grafo, indexado, llm, retriever, servidor_mcp
 from mesa_pedidos.adapters.datos_csv import CatalogoCsv, ClientesCsv
+from mesa_pedidos.adapters.diferidos import FaltaClave, LLMDiferido, RetrieverDiferido
 from mesa_pedidos.adapters.pedidos_sqlite import PedidosSqlite
 from mesa_pedidos.application.puertos import LLMPort, RetrieverPort
 
@@ -46,11 +48,22 @@ MODELO_EMBEDDINGS = os.getenv("MODELO_EMBEDDINGS", "gemini-embedding-001")
 RETRIEVER = os.getenv("RETRIEVER", "hibrido")
 
 
+def hay_clave() -> bool:
+    return bool(os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY"))
+
+
+def _exigir_clave() -> None:
+    if not hay_clave():
+        raise FaltaClave("Falta la clave de Gemini: completá GOOGLE_API_KEY en el archivo .env.")
+
+
 def crear_llm() -> LLMPort:
+    _exigir_clave()
     return llm.crear_llm(MODELO_LLM)
 
 
 def crear_retriever() -> RetrieverPort:
+    _exigir_clave()
     indice = indexado.cargar_indice(
         indexado.crear_embeddings(MODELO_EMBEDDINGS), MODELO_EMBEDDINGS, DIR_POLITICAS, DIR_INDICE
     )
@@ -71,13 +84,17 @@ def abrir_checkpointer() -> BaseCheckpointSaver:
 
 def crear_grafo(checkpointer: BaseCheckpointSaver) -> CompiledStateGraph:
     return grafo.construir_grafo(
-        llm=crear_llm(),
-        retriever=crear_retriever(),
+        llm=LLMDiferido(crear_llm),
+        retriever=RetrieverDiferido(crear_retriever),
         catalogo=CatalogoCsv(CATALOGO_CSV),
         clientes=ClientesCsv(CLIENTES_CSV),
         pedidos=PedidosSqlite(PEDIDOS_DB),
         checkpointer=checkpointer,
     )
+
+
+def crear_api() -> FastAPI:
+    return api.crear_app(clave_configurada=hay_clave())
 
 
 def crear_servidor_mcp() -> MCPServer:

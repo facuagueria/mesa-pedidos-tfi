@@ -25,6 +25,7 @@ from pathlib import Path
 from langgraph.checkpoint.memory import InMemorySaver
 
 from mesa_pedidos import config
+from mesa_pedidos.adapters.diferidos import FaltaClave
 
 SALIDA = config.RAIZ / "evaluacion.json"
 
@@ -156,6 +157,8 @@ def main() -> None:
         print(f"{mensaje['id']} ...", end=" ", flush=True)
         try:
             obtenido = correr_caso(grafo, mensaje)
+        except FaltaClave:
+            raise
         except Exception as error:  # noqa: BLE001 - un caso roto no frena la evaluación
             print(f"ERROR {type(error).__name__}")
             casos.append({"id": mensaje["id"], "esperado": esperado, "error": str(error)[:500]})
